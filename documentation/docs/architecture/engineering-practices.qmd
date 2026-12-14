@@ -23,6 +23,12 @@ Only `compiler` imports the stages. The others import `model`, `errors`, `config
 `constants`, and, when a conversion is needed, `to_qiskit`. The full table is on
 [Project structure](project-structure.qmd).
 
+The contracts are checked by Import Linter (`make architecture`), configured in
+`pyproject.toml`: the pipeline stages are independent, the base modules do not
+import stages or the compiler, the library does not import adapters or tests, and
+no stage imports the compiler. The viewer layers are enforced the same way by
+dependency-cruiser.
+
 *Why.* There are no hidden dependencies and no cycles. A stage is tested with an
 object made by hand, as the tests of `simulator` and `vectorizer` do.
 
@@ -135,6 +141,32 @@ Inside `source/backend/core`, messages go through
 `logging.getLogger(__name__)`. A caller decides whether to see them. `print` is used
 only in `main.py` and in the scripts.
 
+### Quality gates are automated {.unnumbered}
+
+The rules of this page are not only prose. `make lint` runs the gates, and `make
+verify` adds the coverage floor and the Qollab package build.
+
+| Tool | Scope | What fails the build |
+| --- | --- | --- |
+| Ruff | Python | Style, import order, docstrings (PEP 257), bug patterns and McCabe complexity above 10. |
+| Vulture | Python | Unused code at confidence 80 or higher. |
+| Import Linter | Python | A broken import contract between pipeline stages or layers. |
+| Radon | Python | A file whose Maintainability Index falls below grade A. |
+| ESLint | Viewer | Recommended rules, `eqeqeq`, `no-var`, complexity above 10, depth above 4, more than 40 statements or 80 lines per function. |
+| dependency-cruiser | Viewer | An import cycle, an orphan module, or an import that crosses a layer the wrong way. |
+| Knip | Viewer | An unused export, file or dependency. |
+| jscpd | Python and viewer | A duplicated block of at least 100 tokens and 8 lines. |
+
+The thresholds are deliberately low enough to keep a module readable in one
+sitting. When a function grows past them, helpers are extracted instead of raising
+the limit. The configuration lives in `pyproject.toml` (Ruff, Import Linter,
+pytest), `eslint.config.js`, `.dependency-cruiser.cjs`, `knip.json` and
+`.jscpd.json`, next to the rule it enforces.
+
+*Why.* A convention that only lives in a document drifts. A gate in `make lint`
+and in CI gives the reviewer a clear signal and lets the author refactor before
+the design turns into a tangle.
+
 ### Write the specification first {.unnumbered}
 
 `documentation/internal/spec.md` defines the architecture, the units, the JSON
@@ -170,9 +202,11 @@ border, once. See [Units and conventions](../concepts/units-and-conventions.qmd)
 
 ## Delivery {.unnumbered}
 
-- **Continuous integration** runs the Python linters and ESLint, the Qollab
-  package build, the tests (Python 3.12, 3.13 and 3.14, with coverage on 3.13)
-  and the Quarto book render on every push and pull request.
+- **Continuous integration** runs the Python quality checks (Ruff, Import Linter,
+  Vulture, Radon), the viewer checks (ESLint, dependency-cruiser, Knip, jscpd),
+  `pnpm audit`, the Qollab package build, the tests (Python 3.12, 3.13 and 3.14,
+  with coverage on 3.13) and the Quarto book render on every push and pull
+  request.
 - **Branches** follow a simple flow: `main` is stable, `development` integrates, and
   one `feature/<module>` branch per module. The commands are in `Makefile.git`.
 - **Commits** are made when the team asks, in English, with a short first line.
@@ -186,6 +220,10 @@ The same ideas apply to the JavaScript, with the limits of the platform in mind.
 
 - **State in one place.** `js/state.js` holds all the mutable state of the viewer.
   No value hides in the document or in a closure.
+- **Layers and small functions are checked.** dependency-cruiser enforces the
+  layers of `source/frontend/js` and forbids cycles and orphans, and ESLint fails
+  on a function that becomes too complex or too long. Knip keeps dead exports out
+  and jscpd catches copied blocks in both the viewer and the backend.
 - **Optional hooks with a fallback.** Everything Qollab adds is read as
   `HOST.<name>` and has a default. The viewer runs without Qollab.
 - **A test per risk of the platform.** The packager has tests for each thing Qollab

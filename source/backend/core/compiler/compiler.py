@@ -21,7 +21,7 @@ from backend.core.transpiler import transpiler
 from backend.core.vectorizer import vectorizer
 
 
-def compile(  # noqa: A001 - public API name
+def compile(
     backend: Any,
     qc: QuantumCircuit,
     *,

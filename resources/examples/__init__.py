@@ -11,11 +11,11 @@ from examples.performance import ghz, layered
 from examples.qft import inverse_qft, qft, qft_adder
 
 __all__ = [
-    "qft",
-    "inverse_qft",
-    "qft_adder",
-    "ghz",
-    "layered",
     "bell",
     "distant_bell",
+    "ghz",
+    "inverse_qft",
+    "layered",
+    "qft",
+    "qft_adder",
 ]

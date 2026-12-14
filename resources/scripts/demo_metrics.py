@@ -6,6 +6,7 @@ Run with: python resources/scripts/demo_metrics.py
 from __future__ import annotations
 
 from _common import bell, make_info
+
 from backend.core.metrics import metrics
 from backend.core.model import TranspiledCircuit
 from backend.core.simulator import simulator

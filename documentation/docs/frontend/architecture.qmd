@@ -21,12 +21,13 @@ downwards, from the entry to the foundation.
   scene          scene.js ── laser.js  phonon.js  trap.js  horizontal.js
                    │          measurement.js  selection.js  environment.js  phase.js
                    │
-  foundation     state.js   config.js   utils.js   shaders.js   three-addons.js   demo.js  timing.js
+  foundation     state.js  config.js  utils.js  shaders.js  three-addons.js  demo.js  timing.js
+                 components.js  files.js  motion.js  language.js  sound.js
 ```
 
 | Layer | Modules | Responsibility |
 | --- | --- | --- |
-| Foundation | `state`, `config`, `utils`, `shaders`, `three-addons`, `demo`, `timing` | Constants, shared state, small helpers, timing helpers and loading. They import almost nothing. |
+| Foundation | `state`, `config`, `utils`, `shaders`, `three-addons`, `demo`, `timing`, `components`, `files`, `motion`, `language`, `sound` | Constants, shared state, small helpers, timing helpers, loading, part names, motion and sound. They import almost nothing. |
 | Scene | `scene`, `laser`, `phonon`, `trap`, `horizontal`, `measurement`, `selection`, `environment`, `phase` | Build the three.js objects and update them every frame. |
 | Data | `data`, `host`, `settings` | Load a visualization, talk to Python, and keep the view options. |
 | Interface | `controls`, `panels`, `timeline`, `viewpanel`, `camerapad`, `inspect` | The buttons, panels, the timeline strip and the inspector of the scene. |
@@ -38,10 +39,13 @@ inspector reads them.
 
 Some imports go sideways or upwards, for example `data.js` imports `panels.js` and
 `timeline.js` to refresh them when the step changes, and `scene.js` imports
-`settings.js` for the palettes. The one rule that is kept strictly is that **there
-are no import cycles**. The bundler of the Qollab package depends on this, because
-it puts the modules in the order of their imports, and a test fails if a cycle
-appears (for the timeline and for the view panel).
+`settings.js` for the palettes. The layer rules and the absence of cycles are
+checked by dependency-cruiser (`.dependency-cruiser.cjs`, `make architecture`):
+there are no import cycles, no orphan modules, the foundation imports no higher
+layer, the scene imports no interface module, and the interface does not import
+`main.js`. The bundler of the Qollab package also depends on the absence of
+cycles, because it puts the modules in the order of their imports, and a test
+fails if a cycle appears (for the timeline and for the view panel).
 
 ## Shared state {.unnumbered}
 
@@ -195,7 +199,8 @@ what is generated from it.
   function that turns a Python traceback into a readable message.
 - Source checks keep the layers honest: the timeline may import only `config`,
   `state` and `utils`, and every uniform that the sphere shader declares must be
-  set by the scene.
+  set by the scene. dependency-cruiser enforces the full layer map at build time,
+  and ESLint keeps functions within the complexity and size limits.
 
 Visual changes are checked by eye, locally and on Qollab, and with headless
 Chromium when a rendering problem has to be reproduced.

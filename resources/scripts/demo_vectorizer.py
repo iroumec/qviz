@@ -6,6 +6,7 @@ Run with: python resources/scripts/demo_vectorizer.py
 from __future__ import annotations
 
 from _common import bell, make_info
+
 from backend.core.model import TranspiledCircuit
 from backend.core.simulator import simulator
 from backend.core.translator import translator
@@ -25,7 +26,7 @@ def main() -> None:
     for step in vectorized.steps:
         print(f"step {step.index}: {step.op.name}{list(step.op.targets)}")
         for qubit, (state, probability) in enumerate(
-            zip(step.states, step.probabilities)
+            zip(step.states, step.probabilities, strict=True)
         ):
             x, y, z = state
             print(

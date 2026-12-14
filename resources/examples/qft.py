@@ -23,7 +23,7 @@ import math
 from qiskit import QuantumCircuit
 from qiskit.circuit import Qubit
 
-__all__ = ["apply_qft", "apply_inverse_qft", "qft", "inverse_qft", "qft_adder"]
+__all__ = ["apply_inverse_qft", "apply_qft", "inverse_qft", "qft", "qft_adder"]
 
 
 def apply_qft(circuit: QuantumCircuit, qubits: list[Qubit]) -> None:

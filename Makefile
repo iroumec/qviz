@@ -6,7 +6,7 @@ PNPM ?= corepack pnpm
 PUML_DIR := documentation/diagrams
 PORT ?= 8000
 
-.PHONY: venv install install-js test coverage lint lint-js audit-js demo outputs qollab verify server open close resume render-puml install-plantuml
+.PHONY: venv install install-js test coverage lint lint-python lint-js architecture dead-code duplicates maintainability audit-js demo outputs qollab verify server open close resume render-puml install-plantuml
 
 ## venv: create the virtual environment (Python 3.12+).
 venv:
@@ -25,10 +25,12 @@ test:
 coverage:
 	$(PY) -m pytest source/tests/ --cov=source/backend --cov-report=term-missing --cov-fail-under=90
 
-## lint: run flake8, pydocstyle and the JavaScript linter.
-lint: lint-js
-	$(PY) -m flake8 source/backend resources/examples main.py qollab_api.py resources/scripts source/tests
-	$(PY) -m pydocstyle source/backend resources/examples
+## lint: run the linters and the quality checks of Python and JavaScript.
+lint: lint-python lint-js architecture dead-code duplicates maintainability
+
+## lint-python: check style, docstrings, bugs and complexity with Ruff.
+lint-python:
+	$(PY) -m ruff check --output-format concise source/backend resources/examples main.py qollab_api.py resources/scripts source/tests
 
 ## install-js: install the JavaScript linters with pnpm.
 install-js:
@@ -46,6 +48,42 @@ lint-js:
 	else \
 		echo "node not found: skipping the JavaScript syntax check"; \
 	fi
+
+## architecture: check the Python import contracts and the viewer module layers.
+architecture:
+	$(VENV)/bin/lint-imports
+	@if [ -x node_modules/.bin/depcruise ]; then \
+		node_modules/.bin/depcruise source/frontend/js --config .dependency-cruiser.cjs; \
+	else \
+		echo "dependency-cruiser is not installed: run make install-js"; \
+	fi
+
+## dead-code: find unused Python code with Vulture and unused viewer code with Knip.
+dead-code:
+	$(PY) -m vulture source/backend resources/examples main.py qollab_api.py resources/scripts --min-confidence 80
+	@if [ -x node_modules/.bin/knip ]; then \
+		node_modules/.bin/knip; \
+	else \
+		echo "Knip is not installed: run make install-js"; \
+	fi
+
+## duplicates: find copied code with jscpd.
+duplicates:
+	@if [ -x node_modules/.bin/jscpd ]; then \
+		node_modules/.bin/jscpd --config .jscpd.json; \
+	else \
+		echo "jscpd is not installed: run make install-js"; \
+	fi
+
+## maintainability: fail when a Python file falls below maintainability grade A (Radon).
+maintainability:
+	@out=$$($(PY) -m radon mi -n B -s --sort source/backend resources/examples main.py qollab_api.py resources/scripts); \
+	if [ -n "$$out" ]; then \
+		echo "$$out"; \
+		echo "Python files below maintainability grade A (Radon)"; \
+		exit 1; \
+	fi; \
+	echo "Radon maintainability: all files grade A"
 
 ## audit-js: check the JavaScript dependencies for known vulnerabilities.
 audit-js:
@@ -66,7 +104,7 @@ outputs:
 qollab:
 	$(PY) resources/scripts/package_qollab.py viewer
 
-## verify: run the tests with coverage, the linters and the Qollab package build.
+## verify: run the tests with coverage, the linters, the quality checks and the Qollab package build.
 verify: coverage lint qollab
 
 ## resume: show the branch, the last commits and the pending items.

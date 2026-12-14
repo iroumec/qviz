@@ -391,55 +391,48 @@ function createMirror() {
   return group;
 }
 
-/** Build the horizontal layer and keep its animated parts in the state. */
-export function createHorizontalLayer(n) {
-  const group = new THREE.Group();
-  const chainWidth = (n - 1) * SPACING;
-  const distance = beamDistance(n);
-
-  // The global Raman beam: a cylinder that runs along the chain, through every
-  // ion, from the fiber collimator to the retro-reflecting mirror. Invisible
-  // until a gate or the readout fires.
+// The global Raman beam: a cylinder that runs along the chain, through every
+// ion, from the fiber collimator to the retro-reflecting mirror. Invisible
+// until a gate or the readout fires.
+function createGlobalBeam(distance) {
   const beamGeometry = new THREE.CylinderGeometry(
     GLOBAL_BEAM_RADIUS, GLOBAL_BEAM_RADIUS, 2 * distance, 24, 1, true
   );
   beamGeometry.rotateZ(Math.PI / 2);
-  const beam = new THREE.Mesh(
+  return new THREE.Mesh(
     beamGeometry,
     new THREE.MeshBasicMaterial({
       color: BEAM_COLOR, transparent: true, opacity: 0,
       blending: THREE.AdditiveBlending, depthWrite: false,
     })
   );
-  group.add(beam);
-  markPart(beam, "raman");
+}
 
-  // The phonon guide rail (a shader draws the idle thread and the active
-  // segment). It is skipped when the host gave no rail shaders.
-  let rail = null;
-  if (state.shaders.railVert && state.shaders.railFrag) {
-    const railGeometry = new THREE.CylinderGeometry(RAIL_RADIUS, RAIL_RADIUS, chainWidth + RAIL_EXTRA, 12);
-    railGeometry.rotateZ(Math.PI / 2);
-    rail = new THREE.Mesh(railGeometry, new THREE.ShaderMaterial({
-      uniforms: {
-        iTime: { value: 0 },
-        uActiveCenter: { value: 0 },
-        uActiveHalf: { value: 0 },
-        uIntensity: { value: 0 },
-        uIdleColor: { value: new THREE.Color(RAIL_IDLE_COLOR) },
-        uActiveColor: { value: new THREE.Color(RAIL_ACTIVE_COLOR) },
-      },
-      vertexShader: state.shaders.railVert,
-      fragmentShader: state.shaders.railFrag,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }));
-    group.add(rail);
-    markPart(rail, "guideRail");
-  }
+// The phonon guide rail (a shader draws the idle thread and the active
+// segment). It is skipped when the host gave no rail shaders.
+function createRail(chainWidth) {
+  if (!state.shaders.railVert || !state.shaders.railFrag) return null;
+  const railGeometry = new THREE.CylinderGeometry(RAIL_RADIUS, RAIL_RADIUS, chainWidth + RAIL_EXTRA, 12);
+  railGeometry.rotateZ(Math.PI / 2);
+  return new THREE.Mesh(railGeometry, new THREE.ShaderMaterial({
+    uniforms: {
+      iTime: { value: 0 },
+      uActiveCenter: { value: 0 },
+      uActiveHalf: { value: 0 },
+      uIntensity: { value: 0 },
+      uIdleColor: { value: new THREE.Color(RAIL_IDLE_COLOR) },
+      uActiveColor: { value: new THREE.Color(RAIL_ACTIVE_COLOR) },
+    },
+    vertexShader: state.shaders.railVert,
+    fragmentShader: state.shaders.railFrag,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  }));
+}
 
-  // The wave rings that travel along the active segment.
+// The wave rings that travel along the active segment.
+function createWaveRings() {
   const waveGeometry = new THREE.TorusGeometry(WAVE_RING_RADIUS, WAVE_RING_TUBE, 8, 32);
   waveGeometry.rotateY(Math.PI / 2);
   const waves = [];
@@ -448,14 +441,15 @@ export function createHorizontalLayer(n) {
       color: RAIL_ACTIVE_COLOR, transparent: true, opacity: 0,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }));
-    group.add(ring);
-    markPart(ring, "phononWave");
     waves.push(ring);
   }
+  return waves;
+}
 
-  // The beam launcher and the retro-reflecting mirror at the two ends of the
-  // chain, and the readout objective perpendicular to the chain (on -Z, so it
-  // sees every ion side by side).
+// The beam launcher and the retro-reflecting mirror at the two ends of the
+// chain, the readout objective perpendicular to the chain (on -Z, so it sees
+// every ion side by side), and the stands down to the optical table.
+function addOpticsRig(group, distance) {
   const launcherParts = createBeamLauncher();
   const launcher = launcherParts.group;
   launcher.position.set(-distance, 0, 0);
@@ -471,8 +465,22 @@ export function createHorizontalLayer(n) {
   group.add(lens);
   markPart(lens, "readoutLens");
 
-  // The faint collection cone of the objective: a frustum from the front
-  // element to the whole chain, visible only while the readout beam runs.
+  for (const [x, z, topY] of [
+    [-distance, 0, -0.82],
+    [distance, 0, -1.105],
+    [0, -READOUT_DISTANCE, -1.25],
+  ]) {
+    const stand = createOpticStand(topY);
+    stand.position.set(x, 0, z);
+    group.add(stand);
+    markPart(stand, "stand");
+  }
+  return launcherParts;
+}
+
+// The faint collection cone of the objective: a frustum from the front element
+// to the whole chain, visible only while the readout beam runs.
+function addCollectionCone(group, chainWidth) {
   const coneLength = READOUT_DISTANCE - 0.7;
   const coneGeometry = new THREE.CylinderGeometry(
     Math.max(1.6, chainWidth / 2 + 1.2), 0.88, coneLength, 36, 1, true
@@ -488,23 +496,37 @@ export function createHorizontalLayer(n) {
   collection.position.set(0, 0, -coneLength / 2);
   group.add(collection);
   markPart(collection, "readoutLens");
+  return collection;
+}
+
+/** Build the horizontal layer and keep its animated parts in the state. */
+export function createHorizontalLayer(n) {
+  const group = new THREE.Group();
+  const chainWidth = (n - 1) * SPACING;
+  const distance = beamDistance(n);
+
+  const beam = createGlobalBeam(distance);
+  group.add(beam);
+  markPart(beam, "raman");
+
+  const rail = createRail(chainWidth);
+  if (rail) {
+    group.add(rail);
+    markPart(rail, "guideRail");
+  }
+
+  const waves = createWaveRings();
+  for (const ring of waves) {
+    group.add(ring);
+    markPart(ring, "phononWave");
+  }
+
+  const launcherParts = addOpticsRig(group, distance);
+  const collection = addCollectionCone(group, chainWidth);
 
   // Polarisation / quantisation-axis markers along the chain.
   const polarization = createPolarizationMarkers(chainWidth);
   group.add(polarization);
-
-  // The optics rest on stands down to the optical table, each clamped below
-  // the body of its optic.
-  for (const [x, z, topY] of [
-    [-distance, 0, -0.82],
-    [distance, 0, -1.105],
-    [0, -READOUT_DISTANCE, -1.25],
-  ]) {
-    const stand = createOpticStand(topY);
-    stand.position.set(x, 0, z);
-    group.add(stand);
-    markPart(stand, "stand");
-  }
 
   state.three.horizontal = {
     beam, rail, waves, collection,
@@ -516,35 +538,39 @@ export function createHorizontalLayer(n) {
   return group;
 }
 
-/** Flash the global beam, light the rail segment and move the wave rings. */
-export function updateHorizontal(time) {
-  const layer = state.three.horizontal;
-  if (!layer) return;
-
-  // The global beam flashes with any gate (single- or two-qubit). At the start
-  // of the simulation it is emitted once, to prepare the ions. While a
-  // measurement runs, the measurement animation drives the beam instead.
-  if (!state.measure.active) {
-    let wanted;
-    if (state.intro && state.intro.active) {
-      const elapsed = time - state.intro.start;
-      if (elapsed >= INTRO_MS) {
-        state.intro.active = false;
-        wanted = 0;
-      } else {
-        wanted = GLOBAL_BEAM_OPACITY * state.view.sheetGain * Math.sin(Math.PI * (elapsed / INTRO_MS));
-      }
-    } else {
-      let intensity = 0;
-      for (const qubit of state.qubits) {
-        intensity = Math.max(intensity, pulseIntensity(qubit.laserStart, qubit.laserEnd, time));
-      }
-      wanted = intensity * GLOBAL_BEAM_OPACITY * state.view.sheetGain;
-    }
-    layer.beam.material.opacity += (wanted - layer.beam.material.opacity) * 0.2;
+function beamLevelForPulse(time) {
+  let intensity = 0;
+  for (const qubit of state.qubits) {
+    intensity = Math.max(intensity, pulseIntensity(qubit.laserStart, qubit.laserEnd, time));
   }
+  return intensity * GLOBAL_BEAM_OPACITY * state.view.sheetGain;
+}
 
-  // The shutter blade, its indicator and the collection cone follow the beam.
+function beamLevelForIntro(time) {
+  const elapsed = time - state.intro.start;
+  if (elapsed >= INTRO_MS) {
+    state.intro.active = false;
+    return 0;
+  }
+  return GLOBAL_BEAM_OPACITY * state.view.sheetGain * Math.sin(Math.PI * (elapsed / INTRO_MS));
+}
+
+function wantedBeamLevel(time) {
+  if (state.intro && state.intro.active) return beamLevelForIntro(time);
+  return beamLevelForPulse(time);
+}
+
+// The global beam flashes with any gate (single- or two-qubit). At the start of
+// the simulation it is emitted once, to prepare the ions. While a measurement
+// runs, the measurement animation drives the beam instead.
+function updateGlobalBeam(time, layer) {
+  if (state.measure.active) return;
+  const wanted = wantedBeamLevel(time);
+  layer.beam.material.opacity += (wanted - layer.beam.material.opacity) * 0.2;
+}
+
+// The shutter blade and its indicator follow the beam.
+function updateShutter(layer) {
   const beamLevel = Math.min(
     1,
     layer.beam.material.opacity /
@@ -560,36 +586,42 @@ export function updateHorizontal(time) {
   }
   state.optics.shutter = layer.shutterOpen;
   state.optics.indicator = layer.shutterOpen;
+}
 
+function updateCollection(layer) {
   const reading = Boolean(state.measure && state.measure.active);
-  const coneTarget = reading
-    ? COLLECTION_CONE_OPACITY * (state.optics.beam || 0)
-    : 0;
+  const coneTarget = reading ? COLLECTION_CONE_OPACITY * (state.optics.beam || 0) : 0;
   layer.collection.material.opacity +=
     (coneTarget - layer.collection.material.opacity) * 0.18;
   layer.collection.visible = layer.collection.material.opacity > 0.001;
-  if (layer.polarizationMaterial) {
-    const shimmer = state.view.reducedMotion
-      ? 0
-      : 0.03 * Math.sin(time * 0.001);
-    layer.polarizationMaterial.opacity = 0.16 + shimmer;
-  }
+}
 
-  // The guide rail and the wave rings belong to a two-qubit gate.
+function updatePolarization(layer, time) {
+  if (!layer.polarizationMaterial) return;
+  const shimmer = state.view.reducedMotion ? 0 : 0.03 * Math.sin(time * 0.001);
+  layer.polarizationMaterial.opacity = 0.16 + shimmer;
+}
+
+// The guide rail and the wave rings belong to a two-qubit gate.
+function activeSegment(time) {
   const gate = state.gate;
   const twoIons = gate.targets.length === 2;
   const active = twoIons ? pulseIntensity(gate.start, gate.end, time) : 0;
   const first = twoIons ? state.qubits[gate.targets[0]].x : 0;
   const second = twoIons ? state.qubits[gate.targets[1]].x : 0;
+  return { active, first, second };
+}
 
-  if (layer.rail) {
-    const uniforms = layer.rail.material.uniforms;
-    uniforms.iTime.value = time * 0.001;
-    uniforms.uIntensity.value = active;
-    uniforms.uActiveCenter.value = (first + second) / 2;
-    uniforms.uActiveHalf.value = Math.abs(second - first) / 2 + 0.3;
-  }
+function updateRail(layer, time, { active, first, second }) {
+  if (!layer.rail) return;
+  const uniforms = layer.rail.material.uniforms;
+  uniforms.iTime.value = time * 0.001;
+  uniforms.uIntensity.value = active;
+  uniforms.uActiveCenter.value = (first + second) / 2;
+  uniforms.uActiveHalf.value = Math.abs(second - first) / 2 + 0.3;
+}
 
+function updateWaveRings(layer, time, { active, first, second }) {
   for (let i = 0; i < layer.waves.length; i++) {
     const ring = layer.waves[i];
     if (active <= 0) {
@@ -601,6 +633,21 @@ export function updateHorizontal(time) {
     ring.scale.setScalar(0.4 + 0.8 * progress);
     ring.material.opacity = active * (1 - progress) * 0.7;
   }
+}
+
+/** Flash the global beam, light the rail segment and move the wave rings. */
+export function updateHorizontal(time) {
+  const layer = state.three.horizontal;
+  if (!layer) return;
+
+  updateGlobalBeam(time, layer);
+  updateShutter(layer);
+  updateCollection(layer);
+  updatePolarization(layer, time);
+
+  const segment = activeSegment(time);
+  updateRail(layer, time, segment);
+  updateWaveRings(layer, time, segment);
 }
 
 /** Emit the global beam once, to show the ions being prepared. */

@@ -317,11 +317,11 @@ Circuitos de prueba compartidos (`source/tests/circuits.py`): `single_x`, `singl
 
 **Objetivo:** dejar un proyecto que se instala y testea, con la estructura de §3.2 vacía y bien cableada.
 
-- `pyproject.toml`: `requires-python = ">=3.12"`, dependencias `qiskit>=2.5.2,<3.0.0` (la línea que Qollab agrega solo), `qiskit-ionq>=1.0.0,<2.0.0` y `numpy>=2.0,<3.0`, y extras `dev` = `pytest`, `jsonschema`, `flake8`, `pydocstyle` (`make lint`).
+- `pyproject.toml`: `requires-python = ">=3.12"`, dependencias `qiskit>=2.5.2,<3.0.0` (la línea que Qollab agrega solo), `qiskit-ionq>=1.0.0,<2.0.0` y `numpy>=2.0,<3.0`, y extras `dev` = `pytest`, `pytest-cov`, `jsonschema`, `import-linter`, `radon`, `ruff` y `vulture`. La configuración de Ruff (estilo, docstrings, complejidad ≤ 10), de Import Linter (contratos de imports del pipeline) y de pytest vive en `pyproject.toml`; la del visor en `eslint.config.js`, `.dependency-cruiser.cjs`, `knip.json` y `.jscpd.json`.
 - `__init__.py` en cada paquete. Imports absolutos `backend.core...` (§3.3). Arreglar `source/backend/__init__.py`: hoy importa `from core.compiler import compile` y `from exporter import export`, que no resuelven, y tiene un `__main__` que no se ejecuta nunca. `show` se saca de `__all__` hasta que exista el frontend.
 - `core/model.py` (todos los dataclasses de §5.2), `core/errors.py` y `core/config.py`.
 - `source/tests/circuits.py` y `source/tests/conftest.py`.
-- Makefile: `make venv`, `make install`, `make test`, `make demo M=<modulo>`.
+- Makefile: `make venv`, `make install`, `make test`, `make demo M=<modulo>`, y las metas de calidad `make lint-python`, `make lint-js`, `make architecture`, `make dead-code`, `make duplicates` y `make maintainability` (todas dentro de `make lint` y `make verify`).
 - Rehacer `documentation/diagrams/modules.puml`, que hoy tiene contenido de otro proyecto (Simulation, RunoffModel, MainWindow…), según §3.1. Agregar a `activity.puml` los pasos provider, metrics y exporter.
 
 **Validación:** `make install && make test` pasa (con un smoke test que importa `backend` y construye un `NativeOp`).
@@ -611,9 +611,16 @@ Estados posibles: Pendiente → En curso → Listo para validar → Validado.
 | numpy `>=2.0,<3.0`           | BSD-3-Clause | Statevector                                         |
 | qiskit-qasm3-import `>=0.6,<1.0` | Apache-2.0 | Lee OpenQASM 3 (`qiskit.qasm3.loads`); trae `openqasm3` (Apache-2.0) y `antlr4-python3-runtime` (BSD-3-Clause), Python puro |
 | pytest (dev)     | MIT          | Tests                                               |
+| pytest-cov (dev) | MIT          | Cobertura del backend (piso 90 %)                   |
 | jsonschema (dev) | MIT          | Validación del contrato                             |
-| flake8 (dev)     | MIT          | Estilo PEP 8                                        |
-| pydocstyle (dev) | MIT          | Docstrings PEP 257                                  |
+| ruff (dev)       | MIT          | Estilo, imports, docstrings, bugs y complejidad ≤ 10 |
+| vulture (dev)    | MIT          | Código muerto en Python (confianza ≥ 80)            |
+| radon (dev)      | MIT          | Índice de mantenibilidad (grado A)                  |
+| import-linter (dev) | BSD-2-Clause | Contratos de imports entre módulos del backend   |
+| eslint (JS dev)  | MIT          | Estilo, complejidad y tamaño de funciones del visor |
+| dependency-cruiser (JS dev) | MIT | Capas, ciclos y módulos huérfanos del visor |
+| knip (JS dev)    | ISC          | Exportaciones, archivos y dependencias sin uso del visor |
+| jscpd (JS dev)   | MIT          | Duplicación de código (≥ 100 tokens y 8 líneas)     |
 
 ---
 

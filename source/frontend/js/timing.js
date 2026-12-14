@@ -51,7 +51,7 @@ export function formatUs(us) {
 }
 
 /** Format the physical time of the current pulse for the playback bar. */
-export function pulseStatus(time) {
+function pulseStatus(time) {
   const timing = state.timing || {
     durationUs: 0, visualMs: 0, start: 0, active: false, scale: 1,
   };

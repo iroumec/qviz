@@ -67,7 +67,7 @@ measures one step and prints the most frequent outcomes. It is the only place in
 the project, apart from the scripts, that calls `print`.
 
 The signature is on one line because Qollab requires it. For that reason,
-`.flake8` ignores `E501` for this file only.
+Ruff ignores `E501` for this file only, in `pyproject.toml`.
 
 ## `resources/scripts/server.py` {.unnumbered}
 

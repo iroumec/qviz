@@ -52,7 +52,7 @@ def _step_entry(step: MeasuredStep) -> dict:
     return entry
 
 
-def format(measured: MeasuredCircuit) -> dict:  # noqa: A001 - module verb
+def format(measured: MeasuredCircuit) -> dict:
     """Build the JSON-ready dictionary for a measured circuit."""
     info = measured.native.backend
     initial_fidelity = 100.0 * (1.0 - info.profile.spam_error)

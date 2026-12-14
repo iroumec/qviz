@@ -16,18 +16,18 @@ from tests.circuits import make_info
 
 
 def _measured(op: NativeOp, num_qubits: int = 2, **overrides) -> MeasuredCircuit:
-    fields = dict(
-        index=1,
-        op=op,
-        states=((0.0, 0.0, 1.0),) * num_qubits,
-        probabilities=((1.0, 0.0),) * num_qubits,
-        virtual_z=(0.0,) * num_qubits,
-        fidelities=(100.0,) * num_qubits,
-        cumulative_fidelity=99.5,
-        inactivity=(0,) * num_qubits,
-        vibration=(0.0,) * num_qubits,
-        cumulative_cost=0.0003,
-    )
+    fields = {
+        "index": 1,
+        "op": op,
+        "states": ((0.0, 0.0, 1.0),) * num_qubits,
+        "probabilities": ((1.0, 0.0),) * num_qubits,
+        "virtual_z": (0.0,) * num_qubits,
+        "fidelities": (100.0,) * num_qubits,
+        "cumulative_fidelity": 99.5,
+        "inactivity": (0,) * num_qubits,
+        "vibration": (0.0,) * num_qubits,
+        "cumulative_cost": 0.0003,
+    }
     fields.update(overrides)
     native = NativeCircuit(make_info(), num_qubits, (op,))
     return MeasuredCircuit(native=native, steps=(MeasuredStep(**fields),))

@@ -7,12 +7,12 @@ from __future__ import annotations
 
 from collections import Counter
 
+from _common import ghz3, make_info
 from qiskit import QuantumCircuit
 
-from _common import ghz3, make_info
-from examples import bell
 from backend.core.model import TranspiledCircuit
 from backend.core.translator import translator
+from examples import bell
 
 
 def translate(qc: QuantumCircuit, entangler: str):

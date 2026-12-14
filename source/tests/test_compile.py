@@ -11,7 +11,7 @@ import pytest
 
 from backend import compile, export
 from backend.core import config
-from backend.core.errors import UnsupportedProviderError, QVizError
+from backend.core.errors import QVizError, UnsupportedProviderError
 from tests.circuits import ALL_CIRCUITS, bell
 
 _SCHEMA_PATH = (

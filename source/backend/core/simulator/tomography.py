@@ -111,7 +111,7 @@ def measure(
             circuits = list(
                 qiskit_transpile(circuits, backend=backend, optimization_level=1)
             )
-        except Exception as exc:  # noqa: BLE001 - re-raised with a hint
+        except Exception as exc:
             raise TranspilationError(
                 f"could not transpile the tomography circuits for this backend: "
                 f"{exc}. For a backend that is not IonQ the native gates need "

@@ -1,0 +1,14 @@
+{
+  "path": ["source/backend", "source/frontend/js"],
+  "minTokens": 100,
+  "minLines": 8,
+  "threshold": 0,
+  "reporters": ["console"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/.venv/**",
+    "**/_book/**",
+    "**/qollab/**",
+    "**/out/**"
+  ]
+}

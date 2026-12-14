@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from backend.core.metrics import metrics
 from backend.core.model import (
     BackendInfo,
     NativeCircuit,
@@ -12,7 +13,6 @@ from backend.core.model import (
     VectorizedCircuit,
     VectorizedStep,
 )
-from backend.core.metrics import metrics
 from backend.core.provider import profiles
 
 

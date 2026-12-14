@@ -107,7 +107,7 @@ Three jobs are defined.
 
 | Job | What it does |
 | --- | --- |
-| Lint | Runs `flake8` and `pydocstyle` (as `make lint`), ESLint on the viewer, and builds the Qollab package. |
+| Lint | Runs Ruff, Import Linter, Vulture, Radon, ESLint, dependency-cruiser, Knip and jscpd (as `make lint`), `pnpm audit --audit-level=high`, and builds the Qollab package. |
 | Tests | Runs `pytest`, exactly as `make test` does, on Python 3.12, 3.13 and 3.14. |
 | Documentation | Renders the Quarto book to HTML, so a broken chapter or a missing file fails the build. |
 

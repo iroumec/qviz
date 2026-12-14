@@ -43,18 +43,14 @@ export function updateReadouts(step) {
   }
 }
 
-/** Show every field of the current step in the step-details panel. */
-export function renderDetails(step) {
-  const content = document.getElementById("detailsContent");
-  if (!step) {
-    content.innerHTML = `<p class="hint">${TEXT.initial}</p>`;
-    return;
-  }
-  const count = state.data.total_qubits;
+function operationInfo(step) {
   const operation = OPERATIONS[step.operation] || { name: step.operation, kind: "1q" };
   const detail = operation.kind === "2q" ? TEXT.op2q
     : operation.kind === "vz" ? TEXT.opvz : TEXT.op1q;
+  return { operation, detail };
+}
 
+function stepSummaryHtml(step, operation, detail) {
   let html = `<div class="op-line"><span class="op-badge op-${operation.kind}">${operation.name}</span></div>` +
     `<p class="op-detail">${detail}</p>` +
     `<table class="kv"><tr><td>${TEXT.targets}</td><td>` +
@@ -69,24 +65,39 @@ export function renderDetails(step) {
   html += `<tr><td>${TEXT.cumTime}</td><td>${formatUs(state.timing.cumulativeUs || 0)}</td></tr>`;
   html += `<tr><td>${TEXT.cumFidelity}</td><td>${step.cumulative_fidelity.toFixed(4)} %</td></tr>`;
   html += `<tr><td>${TEXT.cumCost}</td><td>$${step.cumulative_cost.toFixed(6)}</td></tr>`;
-  html += "</table>";
+  return html + "</table>";
+}
 
-  html += `<div class="qubits-scroll"><table class="qubits"><thead><tr><th></th><th>${TEXT.virtualZ}</th>` +
+function qubitRowHtml(q, step) {
+  const qubit = state.qubits[q] || {};
+  const idleUs = state.timing.idleUs && state.timing.idleUs[q] !== undefined
+    ? state.timing.idleUs[q] : (qubit.idleUs || 0);
+  const purity = qubit.purity !== undefined ? qubit.purity : 1;
+  const crosstalk = qubit.crosstalk || 0;
+  return `<tr><td>${qubitMath(q)}</td><td>${step.virtual_z[q].toFixed(2)}</td>` +
+    `<td>${step.inactivity[q]} · ${formatUs(idleUs)}</td>` +
+    `<td>${purity.toFixed(2)}</td><td>${step.fidelities[q].toFixed(2)}</td>` +
+    `<td>${step.vibration[q].toFixed(3)}</td><td>${crosstalk.toFixed(3)}</td></tr>`;
+}
+
+function qubitsTableHtml(step, count) {
+  let html = `<div class="qubits-scroll"><table class="qubits"><thead><tr><th></th><th>${TEXT.virtualZ}</th>` +
     `<th>${TEXT.inactivity}</th><th>${TEXT.purity}</th><th>${TEXT.fidelity}</th>` +
     `<th>${TEXT.vibration}</th><th>${TEXT.crosstalk}</th></tr></thead><tbody>`;
-  for (let q = 0; q < count; q++) {
-    const qubit = state.qubits[q] || {};
-    const idleUs = state.timing.idleUs && state.timing.idleUs[q] !== undefined
-      ? state.timing.idleUs[q] : (qubit.idleUs || 0);
-    const purity = qubit.purity !== undefined ? qubit.purity : 1;
-    const crosstalk = qubit.crosstalk || 0;
-    html += `<tr><td>${qubitMath(q)}</td><td>${step.virtual_z[q].toFixed(2)}</td>` +
-      `<td>${step.inactivity[q]} · ${formatUs(idleUs)}</td>` +
-      `<td>${purity.toFixed(2)}</td><td>${step.fidelities[q].toFixed(2)}</td>` +
-      `<td>${step.vibration[q].toFixed(3)}</td><td>${crosstalk.toFixed(3)}</td></tr>`;
+  for (let q = 0; q < count; q++) html += qubitRowHtml(q, step);
+  return html + "</tbody></table></div>";
+}
+
+/** Show every field of the current step in the step-details panel. */
+export function renderDetails(step) {
+  const content = document.getElementById("detailsContent");
+  if (!step) {
+    content.innerHTML = `<p class="hint">${TEXT.initial}</p>`;
+    return;
   }
-  html += "</tbody></table></div>";
-  content.innerHTML = html;
+  const { operation, detail } = operationInfo(step);
+  const count = state.data.total_qubits;
+  content.innerHTML = stepSummaryHtml(step, operation, detail) + qubitsTableHtml(step, count);
 }
 
 /** A readable model name: "basic_simulator" -> "Basic simulator". */
@@ -213,32 +224,38 @@ const TEXT = ENGLISH
       op1q: "compuerta de un qubit", op2q: "compuerta entrelazadora de dos qubits", opvz: "rotación virtual de fase",
     };
 
-/** Translate the panel titles and wire the collapse of each panel. */
-export function initPanels() {
-  const select = document.getElementById("fileSelect");
-  if (select) select.setAttribute("aria-label", ENGLISH ? "Circuit" : "Circuito");
-  const shots = document.getElementById("shots");
-  if (shots) shots.setAttribute("aria-label", ENGLISH ? "Shots" : "Disparos");
-  const timeScale = document.getElementById("timeScale");
-  if (timeScale) timeScale.setAttribute("aria-label", ENGLISH ? "Time scale" : "Escala de tiempo");
-  for (const node of document.querySelectorAll("[data-i18n]")) {
-    const key = node.getAttribute("data-i18n");
-    if (TEXT[key]) node.innerHTML = TEXT[key];
+function labelControl(id, label) {
+  const node = document.getElementById(id);
+  if (node) node.setAttribute("aria-label", label);
+}
+
+function translateNodes(selector, attribute, apply) {
+  for (const node of document.querySelectorAll(selector)) {
+    const value = TEXT[node.getAttribute(attribute)];
+    if (value) apply(node, value);
   }
-  for (const node of document.querySelectorAll("[data-i18n-title]")) {
-    const key = node.getAttribute("data-i18n-title");
-    if (TEXT[key]) node.title = TEXT[key];
-  }
-  for (const node of document.querySelectorAll("[data-i18n-aria]")) {
-    const key = node.getAttribute("data-i18n-aria");
-    if (TEXT[key]) node.setAttribute("aria-label", TEXT[key]);
-  }
+}
+
+function initCollapsiblePanels() {
   for (const head of document.querySelectorAll(".panel-head")) {
     head.addEventListener("click", () => {
       const collapsed = head.nextElementSibling.classList.toggle("collapsed");
       head.setAttribute("aria-expanded", String(!collapsed));
     });
   }
+}
+
+/** Translate the panel titles and wire the collapse of each panel. */
+export function initPanels() {
+  labelControl("fileSelect", ENGLISH ? "Circuit" : "Circuito");
+  labelControl("shots", ENGLISH ? "Shots" : "Disparos");
+  labelControl("timeScale", ENGLISH ? "Time scale" : "Escala de tiempo");
+  translateNodes("[data-i18n]", "data-i18n", (node, value) => { node.innerHTML = value; });
+  translateNodes("[data-i18n-title]", "data-i18n-title", (node, value) => { node.title = value; });
+  translateNodes("[data-i18n-aria]", "data-i18n-aria", (node, value) => {
+    node.setAttribute("aria-label", value);
+  });
+  initCollapsiblePanels();
 }
 
 /** Say the current step to a screen reader: the gate, its qubits and the fidelity. */
@@ -265,11 +282,30 @@ export function announceStep(step) {
  * above 99 %, muted sand above 95 % and dull clay below; the error value takes
  * the same colour.
  */
+function healthColor(clamped) {
+  if (clamped >= 99) return "var(--ok)";
+  if (clamped >= 95) return "var(--warn)";
+  return "var(--bad)";
+}
+
+function updateFidelityLoss(step, clamped) {
+  // What this step subtracted from the fidelity: the difference with the
+  // previous step (or with the initial fidelity for the first step). It is
+  // popped over the panel, like a damage number, when a gate is applied.
+  const previous = state.stepIndex <= 1
+    ? state.data.initial_fidelity
+    : state.data.steps[state.stepIndex - 2].cumulative_fidelity;
+  const loss = step ? Math.max(0, previous - clamped) : 0;
+  if (step && loss > 0 && state.stepIndex > lastFidelityStep) {
+    showFidelityLoss(loss);
+  }
+}
+
 export function updateHealth(step) {
   if (!state.data) return;
   const value = step ? step.cumulative_fidelity : state.data.initial_fidelity;
   const clamped = Math.max(0, Math.min(100, value));
-  const color = clamped >= 99 ? "var(--ok)" : clamped >= 95 ? "var(--warn)" : "var(--bad)";
+  const color = healthColor(clamped);
 
   document.getElementById("fidelityLabel").textContent = FIDELITY_LABEL;
   document.getElementById("healthValue").textContent = clamped.toFixed(2) + "%";
@@ -284,16 +320,7 @@ export function updateHealth(step) {
   error.textContent = (100 - clamped).toFixed(2) + "%";
   error.style.color = color;
 
-  // What this step subtracted from the fidelity: the difference with the
-  // previous step (or with the initial fidelity for the first step). It is
-  // popped over the panel, like a damage number, when a gate is applied.
-  const previous = state.stepIndex <= 1
-    ? state.data.initial_fidelity
-    : state.data.steps[state.stepIndex - 2].cumulative_fidelity;
-  const loss = step ? Math.max(0, previous - clamped) : 0;
-  if (step && loss > 0 && state.stepIndex > lastFidelityStep) {
-    showFidelityLoss(loss);
-  }
+  updateFidelityLoss(step, clamped);
   lastFidelityStep = state.stepIndex;
 }
 
@@ -320,15 +347,12 @@ export function closeMeasurement() {
  * so the correlations of the entanglement are kept. The JSON only has marginal
  * probabilities, which cannot give them, so there is no other way to measure.
  */
-export async function runMeasurement() {
-  if (!state.data) return;
-  const shots = Math.max(
-    1,
-    Math.min(100000, Math.round(Number(document.getElementById("shots").value) || 1024))
-  );
-  const n = state.data.total_qubits;
-  const step = state.stepIndex === 0 ? null : state.data.steps[state.stepIndex - 1];
+function readShots() {
+  const value = Number(document.getElementById("shots").value) || 1024;
+  return Math.max(1, Math.min(100000, Math.round(value)));
+}
 
+function adjustedProbabilities(step, n) {
   const p1 = [];
   const fidelity = [];
   for (let q = 0; q < n; q++) {
@@ -337,6 +361,19 @@ export async function runMeasurement() {
     p1.push(0.5 + (base - 0.5) * f);
     fidelity.push(f);
   }
+  return { p1, fidelity };
+}
+
+function measurementError(error) {
+  return (ENGLISH ? "Could not measure: " : "No se pudo medir: ") + error.message;
+}
+
+export async function runMeasurement() {
+  if (!state.data) return;
+  const shots = readShots();
+  const n = state.data.total_qubits;
+  const step = state.stepIndex === 0 ? null : state.data.steps[state.stepIndex - 1];
+  const { p1, fidelity } = adjustedProbabilities(step, n);
 
   const at = state.stepIndex;
   const measured = state.data;
@@ -344,7 +381,7 @@ export async function runMeasurement() {
   try {
     sorted = await sampleStep(state.data, at, shots);
   } catch (error) {
-    setError((ENGLISH ? "Could not measure: " : "No se pudo medir: ") + error.message);
+    setError(measurementError(error));
     return;
   }
   // The user may have moved to another step or file while the backend worked.

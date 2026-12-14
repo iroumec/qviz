@@ -8,7 +8,7 @@ identities are exact up to a global phase, which does not change Bloch vectors
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
 import numpy as np
@@ -207,17 +207,143 @@ def _expand_definition(
         emit(ops, instr.operation, mapped, entangler, si)
 
 
-def emit(
+Handler = Callable[
+    [list[NativeOp], Instruction, tuple[int, ...], Entangler, int | None], None
+]
+
+
+def _emit_ionq_gpi(
+    ops: list[NativeOp],
+    op: Instruction,
+    qubits: tuple[int, ...],
+    _entangler: Entangler,
+    source_index: int | None,
+) -> None:
+    phase = constants.TWO_PI * float(op.params[0])
+    _add(ops, _gpi(qubits[0], phase), source_index)
+
+
+def _emit_ionq_gpi2(
+    ops: list[NativeOp],
+    op: Instruction,
+    qubits: tuple[int, ...],
+    _entangler: Entangler,
+    source_index: int | None,
+) -> None:
+    phase = constants.TWO_PI * float(op.params[0])
+    _add(ops, _gpi2(qubits[0], phase), source_index)
+
+
+def _emit_ionq_ms(
     ops: list[NativeOp],
     op: Instruction,
     qubits: tuple[int, ...],
     entangler: Entangler,
-    source_index: int | None = None,
+    source_index: int | None,
 ) -> None:
-    """Append the native ops equivalent to a single Qiskit operation."""
+    phases = (
+        constants.TWO_PI * float(op.params[0]),
+        constants.TWO_PI * float(op.params[1]),
+    )
+    emit_ms(ops, qubits, phases, float(op.params[2]), entangler, source_index)
+
+
+def _emit_ionq_zz(
+    ops: list[NativeOp],
+    op: Instruction,
+    qubits: tuple[int, ...],
+    entangler: Entangler,
+    source_index: int | None,
+) -> None:
+    emit_zz(ops, qubits, float(op.params[0]), entangler, source_index)
+
+
+def _emit_named_single(
+    ops: list[NativeOp],
+    op: Instruction,
+    qubits: tuple[int, ...],
+    _entangler: Entangler,
+    source_index: int | None,
+) -> None:
     name = op.name
-    if name in _IGNORED or name == "measure":
-        return  # final measures are removed upstream; mid-circuit checked separately
+    qubit = qubits[0]
+    if name in _GPI_PHASES:
+        _add(ops, _gpi(qubit, _GPI_PHASES[name]), source_index)
+    elif name in _GPI2_PHASES:
+        _add(ops, _gpi2(qubit, _GPI2_PHASES[name]), source_index)
+    elif name in _VZ_ROTATIONS:
+        _add(ops, _vz(qubit, _VZ_ROTATIONS[name]), source_index)
+    else:
+        _add(ops, _vz(qubit, float(op.params[0])), source_index)
+
+
+def _emit_h(
+    ops: list[NativeOp],
+    _op: Instruction,
+    qubits: tuple[int, ...],
+    _entangler: Entangler,
+    source_index: int | None,
+) -> None:
+    for native in _h(qubits[0]):
+        _add(ops, native, source_index)
+
+
+def _emit_cz(
+    ops: list[NativeOp],
+    _op: Instruction,
+    qubits: tuple[int, ...],
+    entangler: Entangler,
+    source_index: int | None,
+) -> None:
+    _cz(ops, qubits, entangler, source_index)
+
+
+def _emit_cx(
+    ops: list[NativeOp],
+    _op: Instruction,
+    qubits: tuple[int, ...],
+    entangler: Entangler,
+    source_index: int | None,
+) -> None:
+    _cx(ops, qubits, entangler, source_index)
+
+
+def _emit_rzz(
+    ops: list[NativeOp],
+    op: Instruction,
+    qubits: tuple[int, ...],
+    entangler: Entangler,
+    source_index: int | None,
+) -> None:
+    angle = float(op.params[0]) / constants.TWO_PI
+    emit_zz(ops, qubits, angle, entangler, source_index)
+
+
+_NATIVE_HANDLERS: tuple[tuple[type[Instruction], Handler], ...] = (
+    (GPIGate, _emit_ionq_gpi),
+    (GPI2Gate, _emit_ionq_gpi2),
+    (IonQMSGate, _emit_ionq_ms),
+    (IonQZZGate, _emit_ionq_zz),
+)
+_SINGLE_GATE_NAMES = (
+    *_GPI_PHASES,
+    *_GPI2_PHASES,
+    *_VZ_ROTATIONS,
+    "rz",
+    "p",
+    "u1",
+)
+_NAME_HANDLERS: dict[str, Handler] = {
+    **dict.fromkeys(_SINGLE_GATE_NAMES, _emit_named_single),
+    "h": _emit_h,
+    "cz": _emit_cz,
+    "cx": _emit_cx,
+    "cnot": _emit_cx,
+    "rzz": _emit_rzz,
+}
+
+
+def _reject_unsupported(name: str, source_index: int | None) -> None:
     if name == "reset":
         raise UnsupportedOperationError(
             f"reset at source index {source_index} is not supported: it is not a "
@@ -229,38 +355,29 @@ def emit(
             "supported: the visualizer shows one fixed sequence of gates"
         )
 
-    if isinstance(op, GPIGate):
-        phase = constants.TWO_PI * float(op.params[0])
-        _add(ops, _gpi(qubits[0], phase), source_index)
-    elif isinstance(op, GPI2Gate):
-        phase = constants.TWO_PI * float(op.params[0])
-        _add(ops, _gpi2(qubits[0], phase), source_index)
-    elif isinstance(op, IonQMSGate):
-        phases = (
-            constants.TWO_PI * float(op.params[0]),
-            constants.TWO_PI * float(op.params[1]),
-        )
-        emit_ms(ops, qubits, phases, float(op.params[2]), entangler, source_index)
-    elif isinstance(op, IonQZZGate):
-        emit_zz(ops, qubits, float(op.params[0]), entangler, source_index)
-    elif name in _GPI_PHASES:
-        _add(ops, _gpi(qubits[0], _GPI_PHASES[name]), source_index)
-    elif name in _GPI2_PHASES:
-        _add(ops, _gpi2(qubits[0], _GPI2_PHASES[name]), source_index)
-    elif name in _VZ_ROTATIONS:
-        _add(ops, _vz(qubits[0], _VZ_ROTATIONS[name]), source_index)
-    elif name in ("rz", "p", "u1"):
-        _add(ops, _vz(qubits[0], float(op.params[0])), source_index)
-    elif name == "h":
-        for native in _h(qubits[0]):
-            _add(ops, native, source_index)
-    elif name == "cz":
-        _cz(ops, qubits, entangler, source_index)
-    elif name in ("cx", "cnot"):
-        _cx(ops, qubits, entangler, source_index)
-    elif name == "rzz":
-        angle = float(op.params[0]) / constants.TWO_PI
-        emit_zz(ops, qubits, angle, entangler, source_index)
+
+def _handler_for(op: Instruction, name: str) -> Handler | None:
+    for gate_type, handler in _NATIVE_HANDLERS:
+        if isinstance(op, gate_type):
+            return handler
+    return _NAME_HANDLERS.get(name)
+
+
+def emit(
+    ops: list[NativeOp],
+    op: Instruction,
+    qubits: tuple[int, ...],
+    entangler: Entangler,
+    source_index: int | None = None,
+) -> None:
+    """Append the native ops equivalent to a single Qiskit operation."""
+    name = op.name
+    if name in _IGNORED or name == "measure":
+        return  # final measures are removed upstream; mid-circuit checked separately
+    _reject_unsupported(name, source_index)
+    handler = _handler_for(op, name)
+    if handler is not None:
+        handler(ops, op, qubits, entangler, source_index)
     elif len(qubits) == 1:
         _decompose_one(ops, op, qubits[0], entangler, source_index)
     elif len(qubits) == 2:

@@ -42,11 +42,13 @@ def test_tomography_matches_statevector():
     ideal = compile(backend, bell(), strategy="statevector")
     measured = compile(backend, bell(), strategy="tomography", shots=_SHOTS)
 
-    for ideal_step, measured_step in zip(ideal["steps"], measured["steps"]):
+    for ideal_step, measured_step in zip(
+        ideal["steps"], measured["steps"], strict=True
+    ):
         for ideal_state, measured_state in zip(
-            ideal_step["states"], measured_step["states"]
+            ideal_step["states"], measured_step["states"], strict=True
         ):
-            for a, b in zip(ideal_state, measured_state):
+            for a, b in zip(ideal_state, measured_state, strict=True):
                 assert abs(a - b) <= _TOLERANCE
 
 
@@ -108,5 +110,5 @@ def test_tomography_hardware_guard():
     _NATIVE_GATES_TRANSPILE, reason="only an old qiskit-ionq cannot transpile them"
 )
 def test_old_qiskit_ionq_gives_a_clear_error():
-    with pytest.raises(TranspilationError, match="qiskit-ionq 1.0.3"):
+    with pytest.raises(TranspilationError, match=r"qiskit-ionq 1\.0\.3"):
         compile(BasicSimulator(), bell(), strategy="tomography", shots=10)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -131,7 +132,7 @@ def test_main_does_not_print_a_huge_json(basic_backend, monkeypatch, capsys):
 
 
 def test_the_api_module_never_imports_the_injected_backend():
-    source = open(qollab_api.__file__, encoding="utf-8").read()
+    source = Path(qollab_api.__file__).read_text(encoding="utf-8")
     assert "\nimport backend" not in source
 
 

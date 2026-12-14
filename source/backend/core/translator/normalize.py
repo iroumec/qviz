@@ -27,8 +27,9 @@ def normalize_zz(targets: tuple[int, ...], angle: float) -> list[NativeOp]:
 
     if abs(t) > 0.25:
         t -= 0.5 * math.copysign(1.0, t)
-        for q in targets:
-            ops.append(NativeOp("virtual_z", (q,), z_rotation=math.pi))
+        ops.extend(
+            NativeOp("virtual_z", (q,), z_rotation=math.pi) for q in targets
+        )
 
     if math.isclose(t, 0.0, abs_tol=1e-15):
         return ops

@@ -20,16 +20,26 @@ A single test file can also be run.
 The tests are described in detail on the
 [Tests](../development/tests.qmd) page.
 
-## Running the linters {.unnumbered}
+## Running the quality checks {.unnumbered}
 
 ```bash
 make lint
 ```
 
-Two tools are run.
+The command runs the following tools.
 
-- `flake8` checks the PEP 8 style, with a maximum line length of 88 characters.
-- `pydocstyle` checks that the docstrings follow PEP 257.
+- Ruff checks the Python style, import order, docstrings, bug patterns and
+  complexity, with a maximum line length of 88 characters and a complexity limit
+  of 10.
+- Import Linter checks the import contracts between the pipeline stages, and
+  dependency-cruiser checks the layers of the viewer modules.
+- Vulture and Knip find unused Python and viewer code.
+- Radon fails when a Python file falls below maintainability grade A.
+- ESLint checks the viewer style and complexity, size and depth limits.
+- jscpd rejects duplicated blocks of at least 100 tokens and 8 lines.
+
+`make verify` runs the tests with coverage, all these checks and the Qollab
+package build, the same as CI.
 
 ## Running a demo {.unnumbered}
 

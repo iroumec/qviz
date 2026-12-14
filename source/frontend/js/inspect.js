@@ -62,16 +62,7 @@ function partOf(object) {
  * ray touches first (within the sphere that the shader draws) competes with the
  * nearest tagged surface.
  */
-function pick(clientX, clientY) {
-  const canvas = state.three.renderer.domElement;
-  const rect = canvas.getBoundingClientRect();
-  if (!rect.width || !rect.height) return null;
-  pointer.set(
-    ((clientX - rect.left) / rect.width) * 2 - 1,
-    -((clientY - rect.top) / rect.height) * 2 + 1
-  );
-  raycaster.setFromCamera(pointer, state.three.camera);
-
+function pickIon() {
   let nearest = null;
   for (let i = 0; i < state.qubits.length; i++) {
     sphere.center.set(state.qubits[i].x, 0, 0);
@@ -82,21 +73,43 @@ function pick(clientX, clientY) {
       nearest = { distance, part: "ion", qubit: i };
     }
   }
+  return nearest;
+}
 
+function pickableTag(object) {
+  if (!isShown(object) || !isSolid(object)) return null;
+  return partOf(object);
+}
+
+function pickMesh() {
   const meshes = [];
   state.three.world.traverse((object) => {
     if (object.isMesh) meshes.push(object);
   });
   for (const hit of raycaster.intersectObjects(meshes, false)) {
-    if (!isShown(hit.object) || !isSolid(hit.object)) continue;
-    const tag = partOf(hit.object);
+    const tag = pickableTag(hit.object);
     if (!tag) continue;
-    if (!nearest || hit.distance < nearest.distance) {
-      nearest = { distance: hit.distance, part: tag.part, qubit: tag.qubit };
-    }
-    break;
+    return { distance: hit.distance, part: tag.part, qubit: tag.qubit };
   }
-  return nearest;
+  return null;
+}
+
+function closer(ion, surface) {
+  if (!surface) return ion;
+  if (!ion) return surface;
+  return surface.distance < ion.distance ? surface : ion;
+}
+
+function pick(clientX, clientY) {
+  const canvas = state.three.renderer.domElement;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  pointer.set(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+  raycaster.setFromCamera(pointer, state.three.camera);
+  return closer(pickIon(), pickMesh());
 }
 
 /** The name and the explanation of a picked part, in the language of the page. */

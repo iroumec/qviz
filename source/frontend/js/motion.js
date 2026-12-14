@@ -9,7 +9,7 @@
 const EPSILON = 1e-9;
 
 /** The vector ``v`` rotated by ``angle`` radians about the unit ``axis`` (Rodrigues). */
-export function rotateAbout(v, axis, angle) {
+function rotateAbout(v, axis, angle) {
   const [x, y, z] = axis;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);

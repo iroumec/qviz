@@ -42,7 +42,7 @@ export function showStageMessage(text) {
 }
 
 /** Escape a string before it is inserted into the document as HTML. */
-export function escapeHtml(value) {
+function escapeHtml(value) {
   return String(value).replace(/[&<>"]/g, (character) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[character]));
 }

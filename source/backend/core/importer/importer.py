@@ -126,7 +126,7 @@ def load_circuit(text: str) -> QuantumCircuit:
         circuit = _parse(source, version)
     except CircuitParseError:
         raise
-    except Exception as exc:  # noqa: BLE001 - parsers raise their own types
+    except Exception as exc:
         raise CircuitParseError(f"invalid OpenQASM {version}: {_explain(exc)}") from exc
     for instruction in circuit.data:
         if isinstance(instruction.operation, ControlFlowOp):

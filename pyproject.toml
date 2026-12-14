@@ -39,8 +39,10 @@ dev = [
     "pytest",
     "pytest-cov",
     "jsonschema",
-    "flake8",
-    "pydocstyle",
+    "import-linter",
+    "radon",
+    "ruff",
+    "vulture",
 ]
 
 [tool.setuptools.packages.find]
@@ -50,5 +52,121 @@ include = ["backend*", "examples*"]
 [tool.pytest.ini_options]
 testpaths = ["source/tests"]
 
-[tool.pydocstyle]
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+extend-exclude = [
+    ".venv",
+    "node_modules",
+    "qollab",
+    "_book",
+    "out",
+    "build",
+    "dist",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "W",
+    "F",
+    "I",
+    "N",
+    "D",
+    "UP",
+    "B",
+    "BLE",
+    "C4",
+    "C90",
+    "PERF",
+    "RUF",
+    "SIM",
+]
+ignore = []
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pydocstyle]
 convention = "pep257"
+
+[tool.ruff.lint.isort]
+known-first-party = ["backend", "examples", "tests", "qollab_api"]
+
+[tool.ruff.lint.per-file-ignores]
+"main.py" = ["D", "E501"]
+"qollab_api.py" = ["D"]
+"resources/scripts/**" = ["D"]
+"source/tests/**" = ["D"]
+
+[tool.importlinter]
+root_packages = ["backend"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Pipeline stages are independent"
+type = "independence"
+modules = [
+    "backend.core.transpiler",
+    "backend.core.translator",
+    "backend.core.simulator",
+    "backend.core.vectorizer",
+    "backend.core.metrics",
+    "backend.core.formatter",
+    "backend.core.exporter",
+    "backend.core.importer",
+    "backend.core.sampler",
+]
+
+[[tool.importlinter.contracts]]
+name = "Base modules do not import pipeline stages or compiler"
+type = "forbidden"
+source_modules = [
+    "backend.core.model",
+    "backend.core.errors",
+    "backend.core.config",
+    "backend.core.constants",
+    "backend.core.to_qiskit",
+]
+forbidden_modules = [
+    "backend.core.compiler",
+    "backend.core.transpiler",
+    "backend.core.translator",
+    "backend.core.simulator",
+    "backend.core.vectorizer",
+    "backend.core.metrics",
+    "backend.core.formatter",
+    "backend.core.exporter",
+    "backend.core.importer",
+    "backend.core.sampler",
+]
+
+[[tool.importlinter.contracts]]
+name = "The library does not import hosts or adapters"
+type = "forbidden"
+source_modules = ["backend"]
+forbidden_modules = [
+    "main",
+    "qollab_api",
+    "examples",
+    "resources",
+    "tests",
+    "scripts",
+    "server",
+]
+
+[[tool.importlinter.contracts]]
+name = "Pipeline stages do not import the compiler"
+type = "forbidden"
+source_modules = [
+    "backend.core.transpiler",
+    "backend.core.translator",
+    "backend.core.simulator",
+    "backend.core.vectorizer",
+    "backend.core.metrics",
+    "backend.core.formatter",
+    "backend.core.exporter",
+    "backend.core.importer",
+    "backend.core.sampler",
+]
+forbidden_modules = ["backend.core.compiler"]

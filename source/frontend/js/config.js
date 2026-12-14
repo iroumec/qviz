@@ -120,7 +120,7 @@ export const RAIL_VERT_URL = "../shaders/rail.vert";
 export const RAIL_FRAG_URL = "../shaders/rail.frag";
 
 // The volumetric laser beam, one instance per ion. The box spans the segment
-// between the ion (LASER_MIN_Y) and the lens (LASER_MAX_Y); it is wide enough
+// between the ion (LASER_MIN_Y) and the lens (LENS_Y); it is wide enough
 // to contain the glow around the thin core. These are the values to calibrate
 // by hand so that the beam meets the lens exactly.
 //
@@ -130,7 +130,6 @@ export const RAIL_FRAG_URL = "../shaders/rail.frag";
 // `GATE_DURATION_US`: LASER_PULSE_MS is the GPI2 reference, doubled for GPI
 // and tripled for a quarter-turn MS/ZZ, then scaled by the playback speed.
 export const LASER_MIN_Y = 0.0;
-export const LASER_MAX_Y = LENS_Y; // the beam leaves the lens of the device
 export const LASER_BOX = 0.6;
 export const LASER_PULSE_SPEED = 0.0;
 export const LASER_PULSE_MS = 650;
@@ -148,7 +147,7 @@ export const LASER_ENTANGLER_COLOR = [0.95, 0.84, 0.66];
 export const GATE_DURATION_US = {
   gpi2: 20, gpi: 40, ms: 60, zz: 60, virtual_z: 0,
 };
-export const MS_REFERENCE_ANGLE = 0.25;
+const MS_REFERENCE_ANGLE = 0.25;
 
 /** Physical duration of a native operation in microseconds. */
 export function gateDurationUs(operation, angle) {
@@ -187,7 +186,6 @@ export const BUS_OPACITY = 0.7;
 // whole chain settles when the pulse ends.
 export const JIGGLE_STRONG = 0.22;
 export const JIGGLE_FAINT = 0.08;
-export const JIGGLE_SPEED = 0.05;
 
 // The axial normal-mode motion of an MS/ZZ gate. The chain oscillates along X
 // with a standing-wave shape (a normal mode of the chain), not with a generic
