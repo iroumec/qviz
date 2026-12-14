@@ -110,8 +110,12 @@ source/tests/
   conftest.py
   circuits.py                   # Circuitos de prueba compartidos (Bell, GHZ, rotaciones, ...)
   test_<modulo>.py
-resources/examples/                       # Circuitos de ejemplo (por ejemplo el sumador QFT)
-  qft.py
+resources/examples/                       # Circuitos de ejemplo y catálogo del selector
+  catalog.py                              # CIRCUITS y LABELS: única fuente de nombres y etiquetas
+  qft.py                                  # QFT, QFT inversa, sumador de Draper y qft_basis
+  grover.py, shor.py                      # Grover y orden de Shor (N=15, a=2)
+  deutsch_jozsa.py, bernstein_vazirani.py # Algoritmos de una consulta
+  bell.py, performance.py                 # Bell, GHZ y circuitos de rendimiento
 resources/scripts/
   demo_<modulo>.py              # Salida legible para validar cada módulo a mano
   package_qollab.py             # `make qollab`: arma `qollab/`, el proyecto JS que se sube a Qollab (el visor real) (M9)

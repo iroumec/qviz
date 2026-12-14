@@ -1,0 +1,102 @@
+# Classic algorithms {#sec-classic-circuits}
+
+Several classic quantum algorithms are included as worked examples. They are
+plain Qiskit circuits in `resources/examples/`, and all of them are listed in the
+viewer selector, in `out/manifest.json` and in the Qollab circuit list. The
+catalog of names and labels lives in `resources/examples/catalog.py`.
+
+The circuits are deliberately small, so every step can be watched in the
+viewer, and none of them needs more than 16 qubits.
+
+| Circuit | Key | Qubits | Native steps | What it shows |
+| --- | --- | --- | --- | --- |
+| Quantum Fourier transform | `qft3` | 3 | 132 | The Fourier transform of the basis state `\|101⟩`. |
+| Grover search, two qubits | `grover2` | 2 | 22 | One iteration finds the marked state `\|11⟩` with certainty. |
+| Grover search, three qubits | `grover3` | 3 | 203 | Two iterations amplify `\|101⟩` to probability 0.9453125. |
+| Shor order finding | `shor` | 7 | 398 | Order finding for `a = 2` and `N = 15`; the counting register reads 0, 2, 4 or 6. |
+| Deutsch-Jozsa | `deutsch_jozsa` | 4 | 30 | A balanced oracle gives `\|111⟩` on the input register. |
+| Bernstein-Vazirani | `bernstein_vazirani` | 4 | 21 | One query reveals the secret string `101`. |
+
+The numbers of native steps are those of the built-in simulator and can be
+regenerated with `make outputs`.
+
+## QFT {.unnumbered}
+
+`qft_basis(count, value)` prepares the computational basis state `|value⟩` on
+`count` qubits and applies the quantum Fourier transform. The helper functions
+`qft`, `inverse_qft`, `apply_qft` and `apply_inverse_qft` live in the same file,
+`resources/examples/qft.py`, and are also used by the QFT adder and by Shor's
+circuit.
+
+For `count = 3` and `value = 5` (binary `101`, with qubit 0 as the least
+significant bit), the circuit `qft3` produces the uniform superposition with the
+QFT phases. The test suite compares the circuit with the exact Fourier matrix
+for one, two and three qubits.
+
+## Grover search {.unnumbered}
+
+`grover(count=2, marked=None)` prepares the uniform superposition and applies
+the phase oracle of the marked basis state followed by the diffusion operator.
+The number of iterations is `floor(pi / 4 * sqrt(2**count))`.
+
+- On two qubits with `marked = 3` (`|11⟩`), one iteration is exact: the marked
+  state has probability 1.
+- On three qubits with `marked = 5` (`|101⟩`), two iterations raise the
+  probability of the marked state to `0.9453125`, while the other states share
+  the rest.
+
+The marked state is passed as an integer in little-endian order: qubit 0 is the
+least significant bit. The default marked state is all ones.
+
+## Shor order finding {.unnumbered}
+
+`shor(counting=3)` is the quantum order-finding subroutine for `a = 2` and
+`N = 15`. The first three qubits are the counting register and the last four
+qubits are the work register, which starts in `|1⟩`.
+
+Multiplication by 2 modulo 15 is a cyclic rotation of the four work bits:
+`[b0, b1, b2, b3]` becomes `[b3, b0, b1, b2]`. Multiplication by 4 is the same
+rotation applied twice: `[b2, b3, b0, b1]`. Both are implemented with controlled
+swaps, so the circuit needs no arithmetic beyond swaps and the inverse QFT. The
+order of 2 modulo 15 is 4, so the next counting qubits would only apply the
+identity.
+
+The inverse QFT on the counting register leaves probability 1/4 on each of the
+values 0, 2, 4 and 6. Those values are the multiples of `2**counting / order`
+for the default three counting qubits, and they reveal the order 4. The circuit
+is the quantum part of Shor's algorithm; the classical continued-fraction
+post-processing that turns the order into a factor is not part of the circuit.
+
+## Deutsch-Jozsa {.unnumbered}
+
+`deutsch_jozsa(count=3, balanced=True)` queries an oracle on `count` input
+qubits and one ancilla. The balanced oracle computes the parity of the input
+bits; `balanced=False` selects the constant-zero oracle.
+
+After the final Hadamard gates, the input register is `|111⟩` for the balanced
+oracle and `|000⟩` for the constant oracle, with probability 1. This is the
+one-query distinction of the algorithm.
+
+## Bernstein-Vazirani {.unnumbered}
+
+`bernstein_vazirani(secret="101")` queries an oracle that computes the parity of
+the input masked with the secret string. One query is enough to read the whole
+string: the input register ends in `|101⟩` and the ancilla stays in `|-⟩`. The
+leftmost character of the secret is the highest qubit.
+
+## Running the circuits {.unnumbered}
+
+Every catalog entry is compiled by `make outputs`, which writes the JSON files to
+`out/` and lists them in `out/manifest.json`. The same names can be used in the
+`circuit` field of `main.py` and in the Qollab selector:
+
+```bash
+make outputs
+make server
+# open the viewer and choose one of the algorithms in the selector
+```
+
+The correctness of the circuits is checked by `source/tests/test_examples.py`.
+The tests use the statevector simulator from Qiskit to verify the output
+distribution of each algorithm, and they compile every example to check that
+the JSON validates against the schema.

@@ -25,22 +25,30 @@ the circuit is reproducible.
 make outputs
 ```
 
-The script compiles a small set of circuits and writes the JSON files to `out/`.
-It also writes `out/manifest.json`, which lists every file with a readable
-label. The viewer reads that manifest, so a new file appears in the selector as
-soon as it is generated.
+The script compiles every circuit of the catalog and the QFT adder and writes the
+JSON files to `out/`. It also writes `out/manifest.json`, which lists every file
+with a readable label. The viewer reads that manifest, so a new file appears in
+the selector as soon as it is generated.
 
 | File | Qubits | Native steps |
 | --- | --- | --- |
 | `bell.json` | 2 | 7 |
+| `bell_distant.json` | 3 | 7 |
 | `ghz3.json` | 3 | 12 |
+| `qft3.json` | 3 | 132 |
+| `grover2.json` | 2 | 22 |
+| `grover3.json` | 3 | 203 |
+| `shor.json` | 7 | 398 |
+| `deutsch_jozsa.json` | 4 | 30 |
+| `bernstein_vazirani.json` | 4 | 21 |
 | `ghz16.json` | 16 | 77 |
 | `layered16.json` | 16 | 676 |
 | `adder_n2_1_1.json` | 4 | 187 |
 
 The numbers are given for the built-in simulator. The 16-qubit circuits are the
 performance tests. The `layered16` circuit is the heaviest one: it has 16
-spheres and 676 steps.
+spheres and 676 steps. The classic algorithms are described on the
+[classic algorithms](classic-circuits.qmd) page.
 
 ## Opening the files {.unnumbered}
 

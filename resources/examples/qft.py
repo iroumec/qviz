@@ -23,7 +23,14 @@ import math
 from qiskit import QuantumCircuit
 from qiskit.circuit import Qubit
 
-__all__ = ["apply_inverse_qft", "apply_qft", "inverse_qft", "qft", "qft_adder"]
+__all__ = [
+    "apply_inverse_qft",
+    "apply_qft",
+    "inverse_qft",
+    "qft",
+    "qft_adder",
+    "qft_basis",
+]
 
 
 def apply_qft(circuit: QuantumCircuit, qubits: list[Qubit]) -> None:
@@ -71,6 +78,25 @@ def inverse_qft(count: int) -> QuantumCircuit:
     """Return the inverse QFT on ``count`` qubits as a standalone circuit."""
     circuit = QuantumCircuit(count)
     apply_inverse_qft(circuit, list(circuit.qubits))
+    return circuit
+
+
+def qft_basis(count: int, value: int) -> QuantumCircuit:
+    """Return the QFT on ``count`` qubits applied to the basis state |value>.
+
+    The integer ``value`` is written in little-endian order: qubit 0 is the
+    least significant bit.
+    """
+    if count < 1:
+        raise ValueError("count must be at least 1")
+    if not 0 <= value < 2**count:
+        raise ValueError("value must fit in count bits")
+
+    circuit = QuantumCircuit(count)
+    for index in range(count):
+        if (value >> index) & 1:
+            circuit.x(index)
+    apply_qft(circuit, list(circuit.qubits))
     return circuit
 
 
