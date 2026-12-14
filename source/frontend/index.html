@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="description" content="An educational visualiser of trapped-ion quantum computers: native gates, Bloch spheres and noise, step by step." />
 <meta name="color-scheme" content="dark" />
-<meta name="theme-color" content="#121016" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23121016'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23f05291' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f1ebef'/%3E%3C/svg%3E" />
+<meta name="theme-color" content="#0e0f11" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230e0f11'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23d9d5cc' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f3f0e9'/%3E%3C/svg%3E" />
 <title>QViz Trapped Ions</title>
 <script>
   // The language chosen in the viewer, applied before the modules are evaluated.
@@ -86,6 +86,12 @@
   </aside>
   <section class="stage-wrap">
     <div id="stage"></div>
+    <aside class="part-card" id="partCard" aria-live="polite" hidden>
+      <button class="part-close" id="partClose" type="button">&times;</button>
+      <p class="part-kicker" id="partKicker">Componente de la escena</p>
+      <h2 id="partName"></h2>
+      <p id="partDetail"></p>
+    </aside>
     <div class="measure-panel hidden" id="measurePanel"></div>
     <legend>
       <span><i style="background:var(--ax)"></i>x</span>

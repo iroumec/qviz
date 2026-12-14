@@ -1,0 +1,137 @@
+# The apparatus and its sources {#sec-apparatus}
+
+The 3D scene of the viewer is an educational model of a trapped-ion quantum
+computer. Many of its pieces are deliberately exaggerated, simplified or moved
+so that the Bloch spheres, the gates and the measurement stay visible. This
+page records what each piece of the scene represents, how a real laboratory
+setup works, what was changed to remove misleading details, and the sources
+behind each statement.
+
+## What the scene shows and what it simplifies {.unnumbered}
+
+| Scene piece | What the viewer draws | A real trapped-ion setup | Status | Sources |
+| --- | --- | --- | --- | --- |
+| Bloch spheres and ions | One glowing sphere of radius about `1` per qubit, spaced by `SPACING = 3` along X, `1.6` above the chip | Ions are a few micrometres to tens of micrometres apart (typically 3–20 µm) and float about 50–230 µm above a microfabricated chip; the Bloch sphere is a mathematical object, not a physical ball | Schematic scale | [Monroe notes](#src-monroe), [Chiaverini 2005](#src-chiaverini), [NJP 2012](#src-njp2012), [NJP 2014](#src-njp2014) |
+| Trap chip: substrate | Dark silicon chip under the chain, with a central ground strip | Silicon or fused-silica chip with a metal electrode layer; a five-wire surface-electrode geometry | Corrected (was an open plate on four legs) | [Chiaverini 2005](#src-chiaverini), [Seidelin 2006](#src-seidelin), [NJP 2013](#src-njp2013) |
+| Trap chip: RF electrodes | Two continuous rails flanking the central channel | Two RF rails carrying the oscillating voltage of the linear Paul trap; the pseudopotential minimum sits at a fixed height above the surface | Corrected (replaces one vertical "field ring" per ion) | [Chiaverini 2005](#src-chiaverini), [NJP 2013](#src-njp2013) |
+| Trap chip: DC electrodes | Two rows of segmented electrodes outside the RF rails; the pair under a target ion glows | Two rows of segmented DC control electrodes that set the axial potential and the equilibrium position of each ion; the glow is a viewer cue | Corrected and labelled | [Chiaverini 2005](#src-chiaverini), [NJP 2013](#src-njp2013) |
+| Trap mount | Ceramic carrier with gold bond pads and wire bonds, on a copper block over the table | The chip is die-bonded and wire-bonded to a ceramic package (often a CPGA carrier) and held on a copper mount for thermal contact and mechanical stability | Corrected (was four legs to the table) | [NJP 2012](#src-njp2012), [NJP 2014](#src-njp2014) |
+| Vacuum chamber | Octagonal stainless-steel CF flange cutaway with bolted glass viewports and support posts | An ultra-high-vacuum chamber (typically about $10^{-11}$ Torr) with CF flanges, viewports, an ion pump and a getter; trapped ions need UHV to avoid collisions with background gas | Corrected cutaway (was a decorative ring with eight "pool" anchors) | [Bruzewicz 2019](#src-bruziewicz), [NJP 2014](#src-njp2014) |
+| Magnetic field coils | One symmetric pair of copper coils above and below the chamber, on two posts; the field is vertical | Several independent coils outside the vacuum chamber define the quantisation axis and cancel stray fields; the field is a few gauss and is usually parallel to the chip surface in surface-electrode traps | Simplified and labelled in the inspector (one vertical pair instead of several pairs) | [Bruzewicz 2019](#src-bruziewicz), [Chiaverini 2005](#src-chiaverini) |
+| Laser heads and rail | One detailed laser head above each ion, on a rail, firing a vertical beam at the target ion | Individual addressing is usually done with AOMs or AODs and shared focusing optics outside the chamber; IonQ Forte uses four AODs to steer two counter-propagating 355 nm Raman beam pairs along the trap axis (waist about 1.5 µm) | Simplified and labelled in the inspector (one head per ion) | [IonQ Forte 2023](#src-forte), [Bruzewicz 2019](#src-bruziewicz) |
+| Global Raman beam | A cylinder along the chain, launched from a fibre collimator and retro-reflected by a kinematic mirror | Raman gates use counter-propagating beam pairs along the trap axis, resonant with the ions' motional sidebands; a retro-reflected global beam is a common way to create one pair | Corrected optics, schematic beam | [IonQ Forte 2023](#src-forte), [Monroe notes](#src-monroe) |
+| Readout objective | High-NA objective on an axis perpendicular to the chain, outside the chamber on the -Z side | A high-NA objective collects state-dependent fluorescence onto PMTs or an EMCCD; in a real setup it often sits above the trap, either inside the vacuum chamber (as in Forte) or outside a viewport | Corrected position (perpendicular to the chain so the ions are resolved) and labelled | [Bruzewicz 2019](#src-bruziewicz), [IonQ Forte 2023](#src-forte) |
+| Measurement | Global readout beam; ions in $\lvert 1\rangle$ glow and emit photons to the objective, ions in $\lvert 0\rangle$ stay dark | State-dependent fluorescence: a laser resonant with a cycling transition makes $\lvert 1\rangle$ (or $\lvert 0\rangle$, depending on the scheme) scatter many photons while the other state is dark | Corrected photon path to the objective | [Bruzewicz 2019](#src-bruziewicz) |
+| Phonon bus, jiggle and waves | An energy tube, a visible mechanical oscillation and wave rings between the two ions of an MS or ZZ gate | Two-qubit gates use the collective motional modes of the chain; driven excursions are nanometres and mode frequencies are about 0.1–10 MHz, so the drawing is deliberately exaggerated | Schematic and labelled | [Monroe notes](#src-monroe), [Bruzewicz 2019](#src-bruziewicz) |
+| Optical table | Dark breadboard with a grid of threaded holes | Standard optical table that isolates the experiment from vibrations | Correct | — |
+
+## Surface-electrode trap {.unnumbered}
+
+A surface-electrode (or planar) trap places all electrodes on one microfabricated
+surface under the ions. The classic five-wire linear geometry has a central
+ground strip, two continuous radio-frequency rails, and two outer rows of
+segmented DC control electrodes. The RF rails provide radial confinement by
+making the time-averaged pseudopotential minimum float at a stable height above
+the chip; the DC electrodes shape the potential along the trap axis and position
+each ion.
+
+Chips are made on silicon or fused silica with gold or aluminium electrode
+layers, and are typically millimetres to a few centimetres across. The chip is
+mounted on a carrier (often a ceramic CPGA package) with wire bonds to its pads,
+and often on a copper block for thermal contact. The viewer models these layers:
+a dark substrate, the two RF rails, the two segmented DC rows, a ceramic carrier,
+gold bond wires and a copper mount.
+
+The viewer places the chip `TRAP_TOP = -1.6` scene units below the ion plane and
+spaces the ions `3.0` units apart. In a real trap the ion height is a few tens of
+micrometres (up to a few hundred micrometres in some designs) and the spacing is
+a few micrometres to a few tens of micrometres; the scene is enlarged so that
+the Bloch spheres and their labels do not overlap.
+
+## Vacuum and magnetic field {.unnumbered}
+
+Trapped ions are kept in an ultra-high-vacuum chamber so that collisions with
+background gas do not eject them or disturb their internal states. The chamber
+is built from stainless-steel CF flanges, viewports for laser access and
+fluorescence collection, and vacuum pumps such as ion pumps. The viewer shows a
+cutaway octagonal flange with bolted viewport ports: this is a convention to
+keep the trap visible, not a literal chamber wall.
+
+The static magnetic field that defines the quantisation axis is a few gauss and
+is set by coils outside the chamber. Real experiments usually have several
+independent coil pairs to compensate stray fields and to orient the axis. The
+viewer shows one symmetric pair above and below the trap with a vertical field;
+the inspector card and this page mark that choice as a schematic. In many
+surface-electrode experiments the quantisation axis is instead parallel to the
+chip surface, aligned with the Raman beams.
+
+## Lasers, the global beam and addressing {.unnumbered}
+
+IonQ systems use pulsed two-photon Raman transitions with 355 nm light. In the
+Forte 30-qubit system, four acousto-optic deflectors steer two counter-propagating
+beam pairs along the trap axis with a waist of about 1.5 µm, and the beams
+propagate along the quantisation axis. Individual addressing is therefore a
+matter of shared optics and modulators outside the chamber, not a dedicated
+vertical laser per ion.
+
+The viewer keeps one vertical head per ion because the animation needs to show
+which ion a gate targets, and adds a global beam along the chain that is launched
+by a fibre collimator and retro-reflected by a kinematic mirror. The inspector
+cards for the addressing rail and heads state this simplification explicitly.
+
+## Readout {.unnumbered}
+
+Measurement uses state-dependent fluorescence: a readout laser floods the chain,
+one of the two qubit states scatters photons brightly, and the other stays dark.
+The fluorescence is imaged by a high-numerical-aperture objective onto
+photodetectors (PMTs or an EMCCD). The objective has to resolve the ions along
+the chain, so its axis is perpendicular to the chain. In Forte the collection
+lens sits inside the vacuum chamber above the trap and feeds a fibre array and
+PMTs; other setups collect through a viewport from above or from the side.
+
+The viewer puts the objective on the -Z side of the chain, outside the chamber
+cutaway, with its front element facing the ions. During the measurement animation
+the photons travel from the $\lvert 1\rangle$ ions to the objective along that
+axis. The readout beam is drawn as the global beam in a neutral warm white; the
+real wavelength and beam path depend on the ion species.
+
+## Two-qubit gates and phonons {.unnumbered}
+
+An MS or ZZ gate couples two ions through the collective motional modes of the
+whole chain. The modes have frequencies in the range of roughly 0.1–10 MHz and
+are driven by bichromatic laser fields near the red and blue motional sidebands.
+The resulting motion is tiny (nanometres), and the coupling is not confined to
+the space between the two target ions: intermediate ions participate through the
+same modes. The bus tube, the visible jiggle (`JIGGLE_STRONG` and `JIGGLE_FAINT`)
+and the wave rings are visual aids, labelled as schematic in the inspector.
+
+## Sources {.unnumbered}
+
+- [**Bruzewicz 2019**]{#src-bruziewicz}: C. D. Bruzewicz, J. Chiaverini, R.
+  McConnell and J. M. Sage, *Trapped-Ion Quantum Computing: Progress and
+  Challenges*, Applied Physics Reviews **6**, 021314 (2019),
+  [arXiv:1904.04178](https://arxiv.org/abs/1904.04178).
+- [**Chiaverini 2005**]{#src-chiaverini}: J. Chiaverini et al.,
+  *Surface-electrode architecture for ion-trap quantum information processing*,
+  Quantum Information & Computation **5**, 419 (2005),
+  [arXiv:quant-ph/0501147](https://arxiv.org/abs/quant-ph/0501147).
+- [**Seidelin 2006**]{#src-seidelin}: S. Seidelin et al., *Microfabricated
+  surface-electrode ion trap for scalable quantum information processing*,
+  Physical Review Letters **96**, 253003 (2006),
+  [doi:10.1103/PhysRevLett.96.253003](https://doi.org/10.1103/PhysRevLett.96.253003).
+- [**NJP 2013**]{#src-njp2013}: *Reliable transport through a microfabricated
+  X-junction surface-electrode ion trap*, New Journal of Physics **15**, 033004
+  (2013),
+  [doi:10.1088/1367-2630/15/3/033004](https://doi.org/10.1088/1367-2630/15/3/033004).
+- [**NJP 2012**]{#src-njp2012}: *Controlling trapping potentials and stray
+  electric fields in a microfabricated ion trap through design and
+  compensation*, New Journal of Physics **14**, 073012 (2012),
+  [doi:10.1088/1367-2630/14/7/073012](https://doi.org/10.1088/1367-2630/14/7/073012).
+- [**NJP 2014**]{#src-njp2014}: *Cryogenic surface ion trap based on intrinsic
+  silicon*, New Journal of Physics **16**, 113068 (2014),
+  [doi:10.1088/1367-2630/16/11/113068](https://doi.org/10.1088/1367-2630/16/11/113068).
+- [**IonQ Forte 2023**]{#src-forte}: *Benchmarking a trapped-ion quantum computer
+  with 30 qubits*, [arXiv:2308.05071](https://arxiv.org/abs/2308.05071).
+- [**Monroe notes**]{#src-monroe}: C. Monroe, *Primer on Mølmer-Sørensen Gates
+  in Trapped Ions*,
+  [lecture notes (PDF)](https://boulderschool.yale.edu/sites/default/files/files/MonroLectureNotes%20-%20IonTrapGates.pdf).

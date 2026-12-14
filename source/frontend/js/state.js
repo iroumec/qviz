@@ -62,7 +62,6 @@ export const state = {
     lights: [],
     ionLights: [],
     decoherenceAttribute: null,
-    trapRings: [],
     trapGlow: [],
     horizontal: null,
     measure: null,

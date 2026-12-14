@@ -1,17 +1,21 @@
-// The surface-trap chip under the ion chain. A microfabricated chip holds the
-// ions in mid-air: a dark silicon substrate, two rows of gold electrode pads on
-// both sides of a central channel, and a glowing field ring around every ion
-// (the radio-frequency quadrupole that traps it).
+// The surface-electrode ion trap under the ion chain. A microfabricated chip
+// carries a dark silicon substrate, two continuous radio-frequency rails that
+// flank the central channel, and two rows of segmented direct-current
+// electrodes outside the rails. The chip is mounted on a dark ceramic carrier
+// with gold wire bonds to its pads, on a copper block over the optical table.
 //
-// The chain runs along X at y = 0, so the substrate is placed below it and the
-// field rings encircle the chain. The gold pads glow when the ion above them is
-// a target of the current step.
+// The chain runs along X at y = 0, so the substrate is placed below it. The
+// electrodes under an ion glow when that ion is the target of the current step
+// (a view convention, not a physical light).
 
 import * as THREE from "three";
 import { state } from "./state.js";
+import { markPart } from "./components.js";
 import {
   SPACING,
   TABLE_TOP,
+  TRAP_CARRIER_MARGIN,
+  TRAP_CARRIER_THICKNESS,
   TRAP_DEPTH,
   TRAP_MARGIN,
   TRAP_PAD_HEIGHT,
@@ -19,51 +23,79 @@ import {
   TRAP_PAD_SPACING,
   TRAP_PAD_WIDTH,
   TRAP_PAD_Z,
-  TRAP_RING_RADIUS,
-  TRAP_RING_TUBE,
+  TRAP_RAIL_HEIGHT,
+  TRAP_RAIL_MARGIN,
+  TRAP_RAIL_WIDTH,
+  TRAP_RAIL_Z,
   TRAP_THICKNESS,
   TRAP_TOP,
 } from "./config.js";
 
-const SUBSTRATE_COLOR = 0x0f172a;
-const PAD_COLOR = 0xd4af37;
-const FIELD_COLOR = 0x38bdf8;
+const SUBSTRATE_COLOR = 0x111214;
+const GROUND_COLOR = 0x1d1f22;
+const PAD_COLOR = 0x4f4c46;
+const RAIL_COLOR = 0x615c55;
+const CARRIER_COLOR = 0x191a1d;
+const MOUNT_COLOR = 0x473c33;
+const WIRE_COLOR = 0xb3a17f;
+const FIELD_COLOR = 0xdcd8cf;
 
-const PAD_MATERIAL = { color: PAD_COLOR, roughness: 0.3, metalness: 0.95 };
-const GLOW_OPACITY = 0.65;
+const PAD_MATERIAL = { color: PAD_COLOR, roughness: 0.5, metalness: 0.65 };
+const GLOW_OPACITY = 0.42;
 
-/** Build the trap chip for a chain of `n` ions and add its rings to the state. */
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** A wire bond between two points, as an instance of a unit cylinder. */
+function setWireMatrix(dummy, from, to) {
+  dummy.position.copy(from).add(to).multiplyScalar(0.5);
+  dummy.quaternion.setFromUnitVectors(UP, to.clone().sub(from).normalize());
+  dummy.scale.set(1, from.distanceTo(to), 1);
+  dummy.updateMatrix();
+}
+
+/** Build the trap chip for a chain of `n` ions and add its target glows to the state. */
 export function createIonTrap(n) {
   const group = new THREE.Group();
   const width = (n - 1) * SPACING + 2 * TRAP_MARGIN;
+  const substrateBottom = TRAP_TOP - TRAP_THICKNESS;
 
   // The dark, mirror-like silicon substrate.
   const substrate = new THREE.Mesh(
     new THREE.BoxGeometry(width, TRAP_THICKNESS, TRAP_DEPTH),
-    new THREE.MeshStandardMaterial({ color: SUBSTRATE_COLOR, roughness: 0.1, metalness: 0.9 })
+    new THREE.MeshStandardMaterial({ color: SUBSTRATE_COLOR, roughness: 0.3, metalness: 0.7 })
   );
   substrate.position.set(0, TRAP_TOP - TRAP_THICKNESS / 2, 0);
   group.add(substrate);
+  markPart(substrate, "substrate");
 
-  // Four legs hold the substrate down to the optical table.
-  const substrateBottom = TRAP_TOP - TRAP_THICKNESS;
-  const legMaterial = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.3 });
-  const legGeometry = new THREE.CylinderGeometry(0.12, 0.16, substrateBottom - TABLE_TOP, 12);
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const leg = new THREE.Mesh(legGeometry, legMaterial);
-      leg.position.set(
-        sx * (width / 2 - 0.7),
-        (substrateBottom + TABLE_TOP) / 2,
-        sz * (TRAP_DEPTH / 2 - 0.7)
-      );
-      group.add(leg);
-    }
+  // Grounded centre strip between the two RF rails.
+  const ground = new THREE.Mesh(
+    new THREE.BoxGeometry(width - 2 * TRAP_RAIL_MARGIN, 0.035, 0.4),
+    new THREE.MeshStandardMaterial({ color: GROUND_COLOR, roughness: 0.42, metalness: 0.75 })
+  );
+  ground.position.set(0, TRAP_TOP + 0.0175, 0);
+  group.add(ground);
+  markPart(ground, "substrate");
+
+  // The two radio-frequency rails that run along the trapping channel.
+  const railGeometry = new THREE.BoxGeometry(
+    width - 2 * TRAP_RAIL_MARGIN, TRAP_RAIL_HEIGHT, TRAP_RAIL_WIDTH
+  );
+  const railMaterial = new THREE.MeshStandardMaterial({
+    color: RAIL_COLOR, roughness: 0.42, metalness: 0.75,
+  });
+  const railY = TRAP_TOP + TRAP_RAIL_HEIGHT / 2;
+  for (const side of [-1, 1]) {
+    const rail = new THREE.Mesh(railGeometry, railMaterial);
+    rail.position.set(0, railY, side * TRAP_RAIL_Z);
+    group.add(rail);
+    markPart(rail, "rfRail");
   }
 
-  // The gold pads, segmented along the chain on both sides of the channel. One
-  // instanced mesh per side. The spacing divides `SPACING` and the grid is
-  // centred on zero, so a pad always sits right under every ion.
+  // The direct-current control electrodes, segmented along the chain on both
+  // sides of the RF rails. One instanced mesh per side. The spacing divides
+  // `SPACING` and the grid is centred on zero, so a pair always sits right
+  // under every ion.
   const padCount = Math.max(3, Math.round(width / TRAP_PAD_SPACING) | 1);
   const padX0 = -((padCount - 1) / 2) * TRAP_PAD_SPACING;
   const padGeometry = new THREE.BoxGeometry(TRAP_PAD_WIDTH, TRAP_PAD_HEIGHT, TRAP_PAD_LENGTH);
@@ -74,46 +106,98 @@ export function createIonTrap(n) {
     const pads = new THREE.InstancedMesh(padGeometry, padMaterial, padCount);
     pads.frustumCulled = false;
     for (let i = 0; i < padCount; i++) {
-      const x = padX0 + i * TRAP_PAD_SPACING;
-      dummy.position.set(x, padY, side * TRAP_PAD_Z);
+      dummy.position.set(padX0 + i * TRAP_PAD_SPACING, padY, side * TRAP_PAD_Z);
       dummy.updateMatrix();
       pads.setMatrixAt(i, dummy.matrix);
     }
     pads.instanceMatrix.needsUpdate = true;
     group.add(pads);
+    markPart(pads, "pad");
   }
 
-  // A field ring around every ion, plus the glowing electrode strip that lights
-  // up when the ion above it is a target.
-  const ringGeometry = new THREE.TorusGeometry(TRAP_RING_RADIUS, TRAP_RING_TUBE, 12, 48);
-  ringGeometry.rotateY(Math.PI / 2);
-  const glowGeometry = new THREE.BoxGeometry(
-    TRAP_PAD_WIDTH * 1.1, TRAP_PAD_HEIGHT, TRAP_PAD_LENGTH * 0.9
+  // The ceramic chip carrier under the substrate, with its gold bond pads.
+  const carrier = new THREE.Mesh(
+    new THREE.BoxGeometry(
+      width + 2 * TRAP_CARRIER_MARGIN,
+      TRAP_CARRIER_THICKNESS,
+      TRAP_DEPTH + 2 * TRAP_CARRIER_MARGIN
+    ),
+    new THREE.MeshStandardMaterial({ color: CARRIER_COLOR, roughness: 0.65, metalness: 0.2 })
   );
+  const carrierY = substrateBottom - TRAP_CARRIER_THICKNESS / 2;
+  carrier.position.set(0, carrierY, 0);
+  group.add(carrier);
+  markPart(carrier, "trapMount");
 
-  state.three.trapRings = [];
+  const wireMaterial = new THREE.MeshStandardMaterial({
+    color: WIRE_COLOR, roughness: 0.32, metalness: 0.95,
+  });
+  const bondStripGeometry = new THREE.BoxGeometry(width - 0.5, 0.025, 0.18);
+  const bondZ = TRAP_DEPTH / 2 + 0.44;
+  for (const side of [-1, 1]) {
+    const strip = new THREE.Mesh(bondStripGeometry, wireMaterial);
+    strip.position.set(0, substrateBottom + 0.0125, side * bondZ);
+    group.add(strip);
+    markPart(strip, "trapMount");
+  }
+
+  // Gold wire bonds from the chip surface to the carrier pads.
+  const wireCount = Math.max(8, Math.floor((width - 1.2) / 0.52));
+  const wireGeometry = new THREE.CylinderGeometry(0.014, 0.014, 1, 5);
+  const wires = new THREE.InstancedMesh(wireGeometry, wireMaterial, wireCount * 2);
+  wires.frustumCulled = false;
+  const from = new THREE.Vector3();
+  const to = new THREE.Vector3();
+  let wireIndex = 0;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < wireCount; i++) {
+      const x = -(width - 1.2) / 2 + (i * (width - 1.2)) / Math.max(1, wireCount - 1);
+      from.set(x, TRAP_TOP + 0.03, side * (TRAP_DEPTH / 2 - 0.12));
+      to.set(x, substrateBottom + 0.02, side * bondZ);
+      setWireMatrix(dummy, from, to);
+      wires.setMatrixAt(wireIndex++, dummy.matrix);
+    }
+  }
+  wires.instanceMatrix.needsUpdate = true;
+  group.add(wires);
+  markPart(wires, "trapMount");
+
+  // The copper mounting block that holds the carrier above the table.
+  const baseHeight = 0.1;
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(Math.max(2.4, width - 0.4), baseHeight, TRAP_DEPTH - 0.4),
+    new THREE.MeshStandardMaterial({ color: 0x202226, roughness: 0.45, metalness: 0.8 })
+  );
+  base.position.set(0, TABLE_TOP + baseHeight / 2, 0);
+  group.add(base);
+  markPart(base, "trapMount");
+
+  const mountTop = substrateBottom - TRAP_CARRIER_THICKNESS;
+  const mountHeight = mountTop - (TABLE_TOP + baseHeight);
+  const mount = new THREE.Mesh(
+    new THREE.BoxGeometry(Math.max(1.8, width - 1.2), mountHeight, TRAP_DEPTH - 1.4),
+    new THREE.MeshStandardMaterial({ color: MOUNT_COLOR, roughness: 0.38, metalness: 0.85 })
+  );
+  mount.position.set(0, (TABLE_TOP + baseHeight + mountTop) / 2, 0);
+  group.add(mount);
+  markPart(mount, "trapMount");
+
+  // Glow strips over the electrodes under an ion, plus over the RF rail
+  // segments next to it, to mark the target of the current step.
+  const glowPadGeometry = new THREE.BoxGeometry(
+    TRAP_PAD_WIDTH * 1.1, 0.02, TRAP_PAD_LENGTH * 0.92
+  );
+  const glowRailGeometry = new THREE.BoxGeometry(1.0, 0.02, TRAP_RAIL_WIDTH * 1.15);
+  const glowPadY = TRAP_TOP + TRAP_PAD_HEIGHT + 0.012;
+  const glowRailY = TRAP_TOP + TRAP_RAIL_HEIGHT + 0.012;
+
   state.three.trapGlow = [];
   for (let i = 0; i < n; i++) {
     const x = (i - (n - 1) / 2) * SPACING;
-
-    const ring = new THREE.Mesh(
-      ringGeometry,
-      new THREE.MeshBasicMaterial({
-        color: FIELD_COLOR,
-        transparent: true,
-        opacity: 0.22,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
-    ring.position.set(x, 0, 0);
-    group.add(ring);
-    state.three.trapRings.push(ring);
-
     const strips = [];
-    for (const side of [-1, 1]) {
+    const addGlow = (geometry, y, z, part) => {
       const glow = new THREE.Mesh(
-        glowGeometry,
+        geometry,
         new THREE.MeshBasicMaterial({
           color: FIELD_COLOR,
           transparent: true,
@@ -122,9 +206,14 @@ export function createIonTrap(n) {
           depthWrite: false,
         })
       );
-      glow.position.set(x, padY + TRAP_PAD_HEIGHT * 0.6, side * TRAP_PAD_Z);
+      glow.position.set(x, y, z);
       group.add(glow);
+      markPart(glow, part);
       strips.push(glow);
+    };
+    for (const side of [-1, 1]) {
+      addGlow(glowPadGeometry, glowPadY, side * TRAP_PAD_Z, "pad");
+      addGlow(glowRailGeometry, glowRailY, side * TRAP_RAIL_Z, "rfRail");
     }
     state.three.trapGlow.push(strips);
   }
@@ -132,20 +221,13 @@ export function createIonTrap(n) {
   return group;
 }
 
-/** Spin the field rings and light the electrodes of the target ions. */
+/** Light the electrodes of the target ions. */
 export function updateTrap(time) {
-  const rings = state.three.trapRings;
-  for (let i = 0; i < rings.length; i++) {
+  const rows = state.three.trapGlow;
+  for (let i = 0; i < rows.length; i++) {
     const target = state.qubits[i] && state.qubits[i].isTarget;
-    const ring = rings[i];
-    ring.rotation.y = Math.sin(time * 0.0012 + i * 0.6) * 0.16;
-    const wanted = target ? 0.6 : 0.22;
-    ring.material.opacity += (wanted - ring.material.opacity) * 0.1;
-
-    const strips = state.three.trapGlow[i];
-    if (!strips) continue;
     const glow = target ? GLOW_OPACITY * (0.7 + 0.3 * Math.sin(time * 0.008)) : 0;
-    for (const strip of strips) {
+    for (const strip of rows[i]) {
       strip.material.opacity += (glow - strip.material.opacity) * 0.12;
     }
   }

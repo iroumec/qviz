@@ -228,14 +228,15 @@ export function announceStep(step) {
 
 /**
  * Show the fidelity of the circuit: the accumulated fidelity of the step, a
- * bar and the total error (the fidelity that was lost). The bar is green above
- * 99 %, amber above 95 % and red below; the error value takes the same colour.
+ * bar and the total error (the fidelity that was lost). The bar is warm white
+ * above 99 %, muted sand above 95 % and dull clay below; the error value takes
+ * the same colour.
  */
 export function updateHealth(step) {
   if (!state.data) return;
   const value = step ? step.cumulative_fidelity : state.data.initial_fidelity;
   const clamped = Math.max(0, Math.min(100, value));
-  const color = clamped >= 99 ? "#6fbf8f" : clamped >= 95 ? "#e0b06a" : "#f05291";
+  const color = clamped >= 99 ? "var(--ok)" : clamped >= 95 ? "var(--warn)" : "var(--bad)";
 
   document.getElementById("fidelityLabel").textContent = FIDELITY_LABEL;
   document.getElementById("healthValue").textContent = clamped.toFixed(2) + "%";

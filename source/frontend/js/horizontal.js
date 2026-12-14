@@ -1,20 +1,21 @@
 // The horizontal optical layer, at the height of the chain.
 //
 // A shared "global" Raman beam runs along the chain as a cylinder that passes
-// through every ion, and flashes with every gate (and once at the start, to
-// prepare the ions). A thin phonon guide rail threads the ion centres (the
-// confinement axis): it is a faint blue thread that glows amber between the two
-// ions of a two-qubit gate, with wave rings travelling along it. The side optics
-// (a readout objective lens and a mirror) sit at the two ends of the chain.
+// through every ion; it leaves a fiber collimator at one end and is retro-
+// reflected by a kinematic mirror at the other. A thin phonon guide rail
+// threads the ion centres (the confinement axis): it is a faint steel thread
+// that glows warm sand between the two ions of a two-qubit gate, with wave
+// rings travelling along it. The readout objective sits on an axis perpendicular
+// to the chain, so it can collect the fluorescence of every ion at once.
 
 import * as THREE from "three";
 import { state } from "./state.js";
+import { markPart } from "./components.js";
 import { pulseIntensity } from "./laser.js";
 import {
   GLOBAL_BEAM_OPACITY,
   GLOBAL_BEAM_RADIUS,
   INTRO_MS,
-  OPTICS_MARGIN,
   RAIL_EXTRA,
   RAIL_RADIUS,
   SPACING,
@@ -22,55 +23,240 @@ import {
   WAVE_RING_COUNT,
   WAVE_RING_RADIUS,
   WAVE_RING_TUBE,
+  opticsDistance,
 } from "./config.js";
 
-const BEAM_COLOR = 0x00f3ff;
-const RAIL_IDLE_COLOR = 0x38bdf8;
-const RAIL_ACTIVE_COLOR = 0xff8c1a;
+const BEAM_COLOR = 0xdedbd3;
+const RAIL_IDLE_COLOR = 0x5c5e62;
+const RAIL_ACTIVE_COLOR = 0xd7c6a6;
 
-/** A multi-tiered readout objective lens, its glass facing the ions (+X). */
-function createReadoutLens() {
+// The side optics (collimator, mirror and objective): black anodised
+// aluminium, brushed stainless trim and a thin warm band, the same materials as
+// the laser heads.
+const OPTIC_BLACK = 0x232527;
+const OPTIC_GRAPHITE = 0x2c2e31;
+const OPTIC_STEEL = 0x9a9da1;
+const OPTIC_BAND = 0xb3a48a;
+
+/** Rotate a cylinder (which three builds along Y) so its axis is X. */
+function alongX(geometry) {
+  geometry.rotateZ(-Math.PI / 2);
+  return geometry;
+}
+
+/** The shared materials of the side optics. */
+function createOpticMaterials() {
+  return {
+    black: new THREE.MeshStandardMaterial({ color: OPTIC_BLACK, metalness: 0.65, roughness: 0.36 }),
+    graphite: new THREE.MeshStandardMaterial({ color: OPTIC_GRAPHITE, metalness: 0.8, roughness: 0.28 }),
+    knurled: new THREE.MeshStandardMaterial({ color: 0x3a3c40, metalness: 0.8, roughness: 0.32 }),
+    // Flat shading facets the low-sided cylinders of the adjuster wheels.
+    knob: new THREE.MeshStandardMaterial({
+      color: 0x34363a, metalness: 0.8, roughness: 0.34, flatShading: true,
+    }),
+    steel: new THREE.MeshStandardMaterial({ color: OPTIC_STEEL, metalness: 0.95, roughness: 0.18 }),
+    band: new THREE.MeshStandardMaterial({
+      color: OPTIC_BAND, metalness: 0.5, roughness: 0.35,
+      emissive: 0x241d12, emissiveIntensity: 0.3,
+    }),
+    glassEdge: new THREE.MeshStandardMaterial({
+      color: 0x5b6368, metalness: 0.6, roughness: 0.12, envMapIntensity: 1.8,
+    }),
+    glass: new THREE.MeshPhysicalMaterial({
+      color: 0x929ba1, metalness: 0.12, roughness: 0.13,
+      clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 2.8,
+      emissive: 0x100e0b, emissiveIntensity: 0.15,
+      transparent: true, opacity: 0.75, side: THREE.DoubleSide,
+    }),
+    aperture: new THREE.MeshStandardMaterial({
+      color: 0x34393d, metalness: 0.7, roughness: 0.22, envMapIntensity: 1.2,
+    }),
+    mirror: new THREE.MeshStandardMaterial({
+      color: 0xd6d8d4, metalness: 1.0, roughness: 0.03, envMapIntensity: 2.4,
+    }),
+  };
+}
+
+/**
+ * A ring of flutes around the X axis: thin radial ribs that read as the knurl
+ * of a focus or adjuster ring, catching light on one side.
+ */
+function addFlutedRing(group, material, { x, radius, length, count, thickness = 0.05, width = 0.05 }) {
+  const geometry = new THREE.BoxGeometry(length, thickness, width);
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2;
+    const flute = new THREE.Mesh(geometry, material);
+    flute.position.set(x, Math.cos(angle) * radius, Math.sin(angle) * radius);
+    flute.rotation.x = angle;
+    group.add(flute);
+  }
+}
+
+/**
+ * A compact fiber collimator that launches the global Raman beam (+X): a rear
+ * fiber connector, a steel mounting flange, a black anodised body with a warm
+ * index band and a fluted ring, a tapered nose and a steel aperture around the
+ * dark glass exit. The rear collar is where the stand clamps it.
+ */
+function createBeamLauncher() {
   const group = new THREE.Group();
+  const materials = createOpticMaterials();
+  const add = (geometry, material, x) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.x = x;
+    group.add(mesh);
+    return mesh;
+  };
 
-  const barrelGeometry = new THREE.CylinderGeometry(1.2, 1.5, 2.5, 32);
-  barrelGeometry.rotateZ(Math.PI / 2);
-  group.add(new THREE.Mesh(
-    barrelGeometry,
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.25 })
-  ));
+  add(alongX(new THREE.CylinderGeometry(0.1, 0.14, 0.36, 20)), materials.graphite, -0.95);
+  add(alongX(new THREE.CylinderGeometry(0.14, 0.18, 0.2, 20)), materials.steel, -0.72);
+  add(alongX(new THREE.CylinderGeometry(0.25, 0.25, 0.12, 32)), materials.steel, -0.54);
+  add(alongX(new THREE.CylinderGeometry(0.34, 0.36, 0.66, 32)), materials.black, -0.2);
+  add(alongX(new THREE.CylinderGeometry(0.37, 0.37, 0.16, 32)), materials.graphite, -0.38);
+  addFlutedRing(group, materials.knurled, {
+    x: -0.38, radius: 0.385, length: 0.14, count: 18, thickness: 0.03, width: 0.035,
+  });
+  add(alongX(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 32)), materials.band, 0.02);
+  add(alongX(new THREE.CylinderGeometry(0.3, 0.34, 0.3, 32)), materials.black, 0.22);
+  const aperture = add(new THREE.TorusGeometry(0.26, 0.04, 12, 32), materials.steel, 0.38);
+  aperture.rotation.y = Math.PI / 2;
+  add(alongX(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 32)), materials.aperture, 0.37);
 
-  const glassGeometry = new THREE.SphereGeometry(1.1, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.3);
-  glassGeometry.rotateZ(-Math.PI / 2);
-  const glass = new THREE.Mesh(
-    glassGeometry,
-    new THREE.MeshStandardMaterial({
-      color: 0xf05291, metalness: 0.9, roughness: 0.08,
-      emissive: 0x7a2748, emissiveIntensity: 0.5,
-    })
-  );
-  // The base of the dome (0.647 behind its centre) sits on the front of the barrel.
-  glass.position.set(1.25 - 1.1 * Math.cos(Math.PI * 0.3), 0, 0);
-  group.add(glass);
+  const clamp = add(new THREE.CylinderGeometry(0.16, 0.16, 0.4, 16), materials.graphite, 0);
+  clamp.position.y = -0.62;
+  const collar = add(new THREE.TorusGeometry(0.18, 0.028, 10, 24), materials.steel, 0);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = -0.5;
+
   return group;
 }
 
-/** A mirror mount with a gold disc facing the ions (-X). */
+/**
+ * A readout objective lens, its front element facing the ions (+X before it is
+ * turned to face the chain): a black anodised barrel with a fluted focus ring
+ * and a warm index band, a flared nose, a steel retaining ring and a thick,
+ * gently convex coated glass element over a dark aperture. The rear collar is
+ * where the stand clamps it.
+ */
+function createReadoutLens() {
+  const group = new THREE.Group();
+  const materials = createOpticMaterials();
+  const add = (geometry, material, x) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.x = x;
+    group.add(mesh);
+    return mesh;
+  };
+
+  // Rear cap and the steel locking collar of the focus thread.
+  add(alongX(new THREE.CylinderGeometry(0.92, 0.92, 0.16, 48)), materials.graphite, -1.24);
+  add(alongX(new THREE.CylinderGeometry(1.01, 1.01, 0.08, 48)), materials.steel, -1.1);
+
+  // The barrel, with the fluted focus ring and the warm index band.
+  add(alongX(new THREE.CylinderGeometry(1.0, 1.0, 1.42, 48)), materials.black, -0.42);
+  add(alongX(new THREE.CylinderGeometry(1.04, 1.04, 0.5, 48)), materials.graphite, -0.73);
+  addFlutedRing(group, materials.knurled, {
+    x: -0.73, radius: 1.075, length: 0.46, count: 32, thickness: 0.055, width: 0.045,
+  });
+  add(alongX(new THREE.CylinderGeometry(1.015, 1.015, 0.05, 48)), materials.band, -0.36);
+
+  // The nose flares to the front cell, like the hood of a microscope objective.
+  add(alongX(new THREE.CylinderGeometry(1.09, 1.0, 0.34, 48)), materials.black, 0.36);
+
+  // The front cell: a graphite bezel and the steel thread that retains the lens.
+  add(alongX(new THREE.CylinderGeometry(1.1, 1.1, 0.1, 48)), materials.graphite, 0.55);
+  const ring = add(new THREE.TorusGeometry(0.95, 0.05, 16, 48), materials.steel, 0.61);
+  ring.rotation.y = Math.PI / 2;
+
+  // A dark aperture behind the glass, so the front element has depth.
+  add(alongX(new THREE.CylinderGeometry(0.88, 0.88, 0.04, 48)), materials.aperture, 0.49);
+
+  // The glass element: a thick rim (the edge you see from the side) and a
+  // shallow convex cap. Its radius is 1.8, so the rim is 0.88 wide and the
+  // apex 0.23 ahead of it.
+  add(alongX(new THREE.CylinderGeometry(0.88, 0.88, 0.08, 48)), materials.glassEdge, 0.57);
+  const theta = Math.asin(0.88 / 1.8);
+  const glassGeometry = new THREE.SphereGeometry(1.8, 48, 24, 0, Math.PI * 2, 0, theta);
+  glassGeometry.rotateZ(-Math.PI / 2);
+  const glass = new THREE.Mesh(glassGeometry, materials.glass);
+  glass.position.x = 0.6 - 1.8 * Math.cos(theta);
+  group.add(glass);
+
+  // The clamp that joins the objective to the post below it.
+  add(new THREE.CylinderGeometry(0.21, 0.21, 0.5, 16), materials.graphite, 0).position.y = -1.0;
+  const collar = add(new THREE.TorusGeometry(0.23, 0.035, 10, 24), materials.steel, 0);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = -0.82;
+
+  return group;
+}
+
+/**
+ * A kinematic mirror mount, its reflective face toward the ions (-X): a black
+ * housing with a chamfered front cell and a steel retaining ring around the
+ * mirror, a ribbed back plate, three threaded adjusters with knurled
+ * thumbwheels, and a central slotted lock screw.
+ */
 function createMirror() {
   const group = new THREE.Group();
+  const materials = createOpticMaterials();
+  const add = (geometry, material, x) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.x = x;
+    group.add(mesh);
+    return mesh;
+  };
 
-  group.add(new THREE.Mesh(
-    new THREE.BoxGeometry(1.2, 2.2, 2.2),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 })
-  ));
+  // The housing, its chamfered front cell and a steel groove with a warm index
+  // band around the body.
+  add(alongX(new THREE.CylinderGeometry(0.84, 0.84, 0.56, 48)), materials.black, 0.04);
+  add(alongX(new THREE.CylinderGeometry(0.84, 0.7, 0.12, 48)), materials.graphite, -0.3);
+  add(alongX(new THREE.CylinderGeometry(0.85, 0.85, 0.025, 48)), materials.steel, 0.04);
+  add(alongX(new THREE.CylinderGeometry(0.848, 0.848, 0.045, 48)), materials.band, 0.13);
+  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.11), materials.steel);
+  mark.position.set(0.13, 0.84, 0);
+  group.add(mark);
 
-  const discGeometry = new THREE.CylinderGeometry(0.9, 0.9, 0.1, 32);
-  discGeometry.rotateZ(Math.PI / 2);
-  const disc = new THREE.Mesh(
-    discGeometry,
-    new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 1.0, roughness: 0.1 })
-  );
-  disc.position.set(-0.65, 0, 0);
-  group.add(disc);
+  // The mirror itself, held by the steel ring at the front.
+  add(alongX(new THREE.CylinderGeometry(0.68, 0.68, 0.05, 48)), materials.mirror, -0.3);
+  const ring = add(new THREE.TorusGeometry(0.7, 0.05, 16, 48), materials.steel, -0.35);
+  ring.rotation.y = Math.PI / 2;
+
+  // The back plate, with a steel rim and three relief ribs.
+  add(alongX(new THREE.CylinderGeometry(0.88, 0.88, 0.1, 48)), materials.graphite, 0.37);
+  const rim = add(new THREE.TorusGeometry(0.87, 0.025, 12, 48), materials.steel, 0.42);
+  rim.rotation.y = Math.PI / 2;
+
+  // Three adjusters, 120° apart: seated washer, threaded shaft, knurled
+  // thumbwheel and hex socket tip.
+  const washerGeometry = alongX(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 28));
+  const shaftGeometry = alongX(new THREE.CylinderGeometry(0.055, 0.055, 0.18, 16));
+  const wheelGeometry = alongX(new THREE.CylinderGeometry(0.17, 0.17, 0.11, 12));
+  const capGeometry = alongX(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 20));
+  const tipGeometry = alongX(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 6));
+  for (let i = 0; i < 3; i++) {
+    const angle = Math.PI / 2 + (i * Math.PI * 2) / 3;
+    const y = Math.cos(angle) * 0.52;
+    const z = Math.sin(angle) * 0.52;
+    add(washerGeometry, materials.steel, 0.43).position.set(0.43, y, z);
+    add(shaftGeometry, materials.steel, 0.5).position.set(0.5, y, z);
+    add(wheelGeometry, materials.knob, 0.6).position.set(0.6, y, z);
+    add(capGeometry, materials.steel, 0.66).position.set(0.66, y, z);
+    add(tipGeometry, materials.black, 0.69).position.set(0.69, y, z);
+  }
+
+  // The central lock screw, with its slot.
+  add(alongX(new THREE.CylinderGeometry(0.2, 0.2, 0.09, 32)), materials.steel, 0.45);
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.035, 0.26), materials.black);
+  slot.position.set(0.5, 0, 0);
+  group.add(slot);
+
+  // The clamp that joins the mount to the post below it.
+  add(new THREE.CylinderGeometry(0.21, 0.21, 0.45, 16), materials.graphite, 0).position.y = -0.88;
+  const collar = add(new THREE.TorusGeometry(0.23, 0.035, 10, 24), materials.steel, 0);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = -0.72;
+
   return group;
 }
 
@@ -78,12 +264,13 @@ function createMirror() {
 export function createHorizontalLayer(n) {
   const group = new THREE.Group();
   const chainWidth = (n - 1) * SPACING;
-  const half = chainWidth / 2;
+  const distance = opticsDistance(n);
 
   // The global Raman beam: a cylinder that runs along the chain, through every
-  // ion, from one side optic to the other. Invisible until a gate fires.
+  // ion, from the fiber collimator to the retro-reflecting mirror. Invisible
+  // until a gate or the readout fires.
   const beamGeometry = new THREE.CylinderGeometry(
-    GLOBAL_BEAM_RADIUS, GLOBAL_BEAM_RADIUS, 2 * (half + OPTICS_MARGIN), 24, 1, true
+    GLOBAL_BEAM_RADIUS, GLOBAL_BEAM_RADIUS, 2 * distance, 24, 1, true
   );
   beamGeometry.rotateZ(Math.PI / 2);
   const beam = new THREE.Mesh(
@@ -94,6 +281,7 @@ export function createHorizontalLayer(n) {
     })
   );
   group.add(beam);
+  markPart(beam, "raman");
 
   // The phonon guide rail (a shader draws the idle thread and the active
   // segment). It is skipped when the host gave no rail shaders.
@@ -117,6 +305,7 @@ export function createHorizontalLayer(n) {
       depthWrite: false,
     }));
     group.add(rail);
+    markPart(rail, "guideRail");
   }
 
   // The wave rings that travel along the active segment.
@@ -129,24 +318,35 @@ export function createHorizontalLayer(n) {
       blending: THREE.AdditiveBlending, depthWrite: false,
     }));
     group.add(ring);
+    markPart(ring, "phononWave");
     waves.push(ring);
   }
 
-  // The side optics at the two ends of the chain.
-  const lens = createReadoutLens();
-  lens.position.set(-(half + OPTICS_MARGIN), 0, 0);
-  group.add(lens);
+  // The beam launcher and the retro-reflecting mirror at the two ends of the
+  // chain, and the readout objective perpendicular to the chain (on -Z, so it
+  // sees every ion side by side).
+  const launcher = createBeamLauncher();
+  launcher.position.set(-distance, 0, 0);
+  group.add(launcher);
+  markPart(launcher, "beamLauncher");
   const mirror = createMirror();
-  mirror.position.set(half + OPTICS_MARGIN, 0, 0);
+  mirror.position.set(distance, 0, 0);
   group.add(mirror);
+  markPart(mirror, "mirror");
+  const lens = createReadoutLens();
+  lens.position.set(0, 0, -distance);
+  lens.rotation.y = -Math.PI / 2;
+  group.add(lens);
+  markPart(lens, "readoutLens");
 
-  // The side optics rest on stands down to the optical table.
-  const standMaterial = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.25 });
+  // The optics rest on stands down to the optical table.
+  const standMaterial = new THREE.MeshStandardMaterial({ color: 0x1e2023, metalness: 0.7, roughness: 0.4 });
   const standGeometry = new THREE.CylinderGeometry(0.18, 0.24, -TABLE_TOP, 12);
-  for (const x of [-(half + OPTICS_MARGIN), half + OPTICS_MARGIN]) {
+  for (const [x, z] of [[-distance, 0], [distance, 0], [0, -distance]]) {
     const stand = new THREE.Mesh(standGeometry, standMaterial);
-    stand.position.set(x, TABLE_TOP / 2, 0);
+    stand.position.set(x, TABLE_TOP / 2, z);
     group.add(stand);
+    markPart(stand, "stand");
   }
 
   state.three.horizontal = { beam, rail, waves };

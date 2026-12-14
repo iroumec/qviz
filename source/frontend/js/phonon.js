@@ -9,6 +9,7 @@
 
 import * as THREE from "three";
 import { state } from "./state.js";
+import { markPart } from "./components.js";
 import { pulseIntensity } from "./laser.js";
 import {
   BUS_OPACITY,
@@ -47,7 +48,7 @@ export function createPhononBus() {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.visible = false;
-  return mesh;
+  return markPart(mesh, "bus");
 }
 
 /**

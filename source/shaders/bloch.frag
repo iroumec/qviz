@@ -41,15 +41,15 @@ varying float vDecoherence;
 // The specular edge is the colour of the sphere, lightened.
 const float SPECULAR_LIGHTEN = 0.4;
 
-// The halo of an entangled ion, in the entangler colour (neon orange).
-const vec3 COLOR_HALO = vec3(1.0, 0.5, 0.1);
+// The halo of an entangled ion, in the entangler colour (muted sand).
+const vec3 COLOR_HALO = vec3(0.82, 0.72, 0.55);
 
 const float INTENSITY_AXIS = 0.0008;
 const float INTENSITY_STATE_VEC = 0.0025;
 const float INTENSITY_STATE_TIP = 0.0045;
 const float INTENSITY_SPHERE = 0.0003;
 const float INTENSITY_SPECULAR = 0.001;
-const float INTENSITY_LINES = 0.0007;
+const float INTENSITY_LINES = 0.0006;
 const float INTENSITY_DOTS = 0.0015;
 const float INTENSITY_SWEEP_AZIMUTH = 0.00015;
 const float INTENSITY_SWEEP_POLAR = 0.00015;
@@ -62,8 +62,8 @@ const float RADIUS_SPHERE = 1.0;
 const float RADIUS_SWEEP_AZIMUTH = 0.45;
 const float RADIUS_SWEEP_POLAR = 0.45;
 const float THICKNESS_SPHERE = 0.002;
-const float THICKNESS_LINES = 0.003;
-const float THICKNESS_AXIS = 0.002;
+const float THICKNESS_LINES = 0.012;
+const float THICKNESS_AXIS = 0.005;
 const float THICKNESS_SWEEPS = 0.001;
 const float LENGTH_AXIS = 1.25;
 const float RADIUS_STATE_VEC = 0.012;
@@ -81,7 +81,7 @@ const float BUMP_PERTURBATION_WEIGHT = 0.004;
 
 const float FRESNEL_EDGE_POWER = 10.5;
 const float FRESNEL_SPECULAR_POWER = 8.5;
-const float FRESNEL_SPECULAR_MULT = 1.8;
+const float FRESNEL_SPECULAR_MULT = 1.2;
 const float FRESNEL_LINES_BASE = 0.2;
 
 const float EXPOSURE = 1.6;
@@ -321,8 +321,10 @@ void main() {
     vec3 finalCol = 1.0 - exp(-rawCol * EXPOSURE);
 
     // A qubit that has been idle for a while accumulates error, so its colour
-    // shifts towards red (the decoherence heat).
-    finalCol *= vec3(1.0, 1.0 - 0.85 * vDecoherence, 1.0 - 0.85 * vDecoherence);
+    // warms towards a dull clay and dims (the decoherence heat). The shift is a
+    // desaturated tint, not a red light: it sits inside the grey palette.
+    vec3 decohered = finalCol * vec3(1.0, 0.72, 0.62) * (1.0 - 0.18 * vDecoherence);
+    finalCol = mix(finalCol, decohered, vDecoherence);
 
     float glowMag = length(glow * 0.02);
     float alpha = clamp(glowMag * 15.0, 0.0, 1.0);

@@ -47,16 +47,21 @@ volumetric beam connects the lens to the ion. The beam is a second instanced
 mesh, with its own shaders (`laser.vert` and `laser.frag`): a box that bounds the
 segment is raymarched, and the glow is computed from the distance to the beam
 axis. One box is placed per ion, with the same instance matrix as its sphere, so
-the beam is centred on its own ion. The colour follows the species of the
-backend: magenta for ytterbium (Aria, Harmony), green for barium (Forte), and
-violet when the species is unknown. The beam is cut by the two uniforms
+the beam is centred on its own ion. The scene is monochrome, so the colour of a
+species is a faint tint of warm white: ytterbium (Aria, Harmony) leans violet,
+barium (Forte) leans green, and a backend without a species stays neutral. The
+beam is cut by the two uniforms
 `uLaserMinY` and `uLaserMaxY`, which are set from `source/frontend/js/config.js`
 (`LASER_MIN_Y` and `LASER_MAX_Y`), so that it meets the lens exactly. `LASER_MAX_Y` is `LENS_Y`, so it follows the height of the device.
 
 The lens is a detailed **laser head**: a fiber connector, a mounting flange with
 bolts, a body with a focusing ring, a front barrel and a glass aperture, built by
 `createLaserHead` in `source/frontend/js/laser.js`. The heads are not floating: they hang
-from a **rail** above the chain, which is held by a post at each end.
+from a **rail** above the chain, which is held by a post at each end. One head
+per ion is a simplification of the viewer: a real trapped-ion setup usually
+shapes and steers the addressing beams with shared AOMs or AODs outside the
+chamber. The physical choices of the scene are collected on
+[The apparatus and its sources](apparatus.qmd).
 
 A beam is **dark by default**. It is fired only for the target ions of a native
 gate, and only while the step is applied, so no beam is left on. Each instance
@@ -64,18 +69,18 @@ carries its own intensity in the `instanceActive` attribute, and moving to a ste
 that does not fire the laser cancels a pulse that is still fading.
 
 The pulse depends on the gate. The two-qubit entanglers fire both targets for
-three times the length of a GPI2, with a colour of their own (neon orange), so a
+three times the length of a GPI2, with a colour of their own (muted sand), so a
 two-qubit gate is told apart from a single-qubit one.
 
 | Gate | Ions | Colour | Duration |
 | --- | --- | --- | --- |
 | GPI2 | target | species colour | `LASER_PULSE_MS` (650 ms) |
 | GPI | target | species colour | `LASER_GPI_FACTOR × LASER_PULSE_MS` (2 ×, 1300 ms) |
-| MS, ZZ | both targets | `LASER_ENTANGLER_COLOR` (neon orange) | `LASER_ENTANGLER_FACTOR × LASER_PULSE_MS` (3 ×, 1950 ms) |
+| MS, ZZ | both targets | `LASER_ENTANGLER_COLOR` (muted sand) | `LASER_ENTANGLER_FACTOR × LASER_PULSE_MS` (3 ×, 1950 ms) |
 | VirtualZ | none | — | — |
 
-The species colour is magenta for ytterbium (Aria, Harmony), green for barium
-(Forte) and violet when the species is unknown; it is returned by `laserColorFor`
+The species colour is a faint violet for ytterbium (Aria, Harmony), a faint green
+for barium (Forte) and neutral when the species is unknown; it is returned by `laserColorFor`
 in `source/frontend/js/laser.js`. The length and the colour of every pulse are returned
 by `laserPulseFor` in the same file, from the constants in
 `source/frontend/js/config.js`. The pulse has a flat top: it rises and falls in the
@@ -116,20 +121,27 @@ the ion in between, even though it is not a target.
 
 ## The surface-trap chip {.unnumbered}
 
-The ions are held by a microfabricated **surface-trap chip** below the chain
-(`source/frontend/js/trap.js`):
+The ions are held by a microfabricated **surface-electrode chip** below the
+chain (`source/frontend/js/trap.js`):
 
-- A dark, mirror-like **silicon substrate** gives contrast to the lasers and the
-  gold. It rests on four legs down to the optical table, so it is not floating.
-- Two rows of **gold electrode pads**, segmented along the chain, shape the
-  trapping potential on both sides of a central channel. The electrodes under an
-  ion glow cyan while that ion is a target of the current step.
-- A glowing **field ring** (a torus) encircles every ion: it is the
-  radio-frequency quadrupole that holds it. The rings tilt slowly, and the ring
-  of a target ion glows brighter.
+- A dark **silicon substrate** with a central grounded strip carries the
+  electrode layer. It is mounted on a dark ceramic **carrier** with gold bond
+  pads and wire bonds, and the carrier sits on a **copper block** over the
+  optical table. This is the five-wire geometry of a real surface-electrode
+  trap: two continuous RF rails flank the central channel and two rows of
+  segmented DC control electrodes sit outside them.
+- The **radio-frequency rails** run along the trapping channel. Their voltage
+  creates the dynamic potential that confines the ions at a fixed height above
+  the chip surface.
+- The **DC control electrodes** are segmented along the chain on both sides.
+  Their static voltages shape the axial potential and the position of each ion;
+  the pair under a target ion glows warm white while that ion is a target of
+  the current step (a viewer cue, not a physical light).
 
 The chain runs along X at `y = 0`, so the top of the substrate sits below it and
-the ions float above the chip.
+the ions float above the chip. The scale is schematic: the ion height and the
+chain spacing are enlarged with respect to a real chip so that the Bloch
+spheres, their labels and the electrodes can be seen together.
 
 ## The horizontal layer {.unnumbered}
 
@@ -137,18 +149,25 @@ At the height of the chain there is a second layer of optics
 (`source/frontend/js/horizontal.js`):
 
 - A **global Raman beam**, a cylinder that runs along the chain and passes
-  through every ion, from one side optic to the other. It is invisible at rest
-  and flashes with every gate (single- or two-qubit), in step with the vertical
-  lasers. It is also emitted once at the start of the simulation, to show the
-  ions being prepared (the intro, see below).
+  through every ion, from a fibre collimator at one end to a retro-reflecting
+  mirror at the other. It is invisible at rest and flashes with every gate
+  (single- or two-qubit), in step with the vertical lasers. It is also emitted
+  once at the start of the simulation, to show the ions being prepared (the
+  intro, see below).
 - A thin **phonon guide rail** threads the ion centres: it is the confinement
-  axis, and the vibrational continuum. It is a faint blue thread at rest; between
-  the two ions of a two-qubit gate it glows amber and pulses, with wave rings
-  travelling along the segment.
-- The **side optics** close the layer: a readout objective lens at one end of the
-  chain and a mirror mount at the other. They sit far enough from the end ions,
-  and each rests on a stand down to the optical table.
-  The pink glass of the readout lens sits flush on its barrel.
+  axis, and the vibrational continuum. It is a faint steel thread at rest;
+  between the two ions of a two-qubit gate it glows muted sand and pulses, with
+  wave rings travelling along the segment.
+- The **side optics** sit beyond the chamber ports, each on a stand down to the
+  optical table. The **fibre collimator** launches the global beam along the
+  chain, and the **kinematic mirror** at the opposite end retro-reflects it to
+  form the counter-propagating pair; the mirror has a chamfered front cell, a
+  steel ring around the reflective face, a ribbed back plate and three knurled
+  thumbscrew adjusters around a central lock screw. The **readout objective** is
+  on an axis perpendicular to the chain (on the -Z side), so it can collect the
+  fluorescence of every ion side by side. It has a black anodised barrel with a
+  fluted focus ring, a thin warm index band, a steel retaining ring and a thick
+  smoke-grey glass element over a dark aperture.
 
 ## Preparing the ions (the intro) {.unnumbered}
 
@@ -161,31 +180,36 @@ step 0.
 
 ## The laboratory environment {.unnumbered}
 
-The scene is set inside an ultra-high-vacuum chamber on an optical table
+The scene is set around an ultra-high-vacuum chamber on an optical table
 (`source/frontend/js/environment.js`):
 
 - A dark anodised **optical breadboard** with a grid of threaded holes sits
-  below everything.
-- Two thick **copper Helmholtz coils** (above and below the trap) give the
-  static magnetic field that defines the quantisation axis; steel posts hold
-  them to the table.
+  below everything and carries the chamber and optics.
+- The **vacuum chamber** is shown as a cutaway: an octagonal stainless-steel CF
+  flange with bolted viewport ports and smoked glass windows on the four compass
+  sides, held by four posts down to the table. The cutaway leaves the trap and
+  the path of the beams visible; a real chamber is a closed ultra-high-vacuum
+  vessel with CF flanges, viewports and pumps.
+- A symmetric pair of **muted bronze magnetic-field coils** sits above and below
+  the trap, outside the chamber, on two steel posts placed to frame the default
+  view. They represent the static field that defines the quantisation axis; a
+  real laboratory usually has several coil pairs around the chamber and the
+  field is often parallel to the chip surface. The scene shows one vertical pair
+  as a schematic.
 - Every vertical laser is born from a detailed **laser head** above the ion (see
   the laser paragraph above).
-- A polished **viewport ring** frames the scene, so the viewer feels inside the
-  chamber. It has a floor anchor at each of its eight bends, like the supports of
-  an above-ground pool: a post down to the table and a collar that embraces the
-  ring.
-- **Fog** (`FogExp2`) and a blue ambient light give the chamber its depth.
+- **Fog** (`FogExp2`) and a neutral ambient light give the chamber its depth.
 
 ## The interface {.unnumbered}
 
-The interface uses a small, dark palette: **Ink** (`#121016`) for the background,
-**Plum** (`#211824`) for the panels and the bars, **Muted Violet** (`#48334f`)
-for the thin borders, **Neon Rose** (`#f05291`) for the primary actions and the
-accents, **Dusty Lilac** (`#b8a4c5`) for the secondary text, and **Warm White**
-(`#f1ebef`) for the main text. The rose is used sparingly, so the important
-elements stand out. The type is Inter, and the panels have thin borders, moderate
-radii and short transitions.
+The interface uses a small, instrument-like palette: **Graphite** (`#0e0f11`) for
+the background, **Panel** (`#141517`) for the panels and the bars, **Steel**
+(`#26272a`) for the thin borders, **Platinum** (`#d9d5cc`) for the primary actions
+and the accents, **Muted Grey** (`#8a8b8e`) for the secondary text, and **Warm
+White** (`#e9e6df`) for the main text. The monochrome palette leaves the few
+colours of the scene (the faint species tints and the muted clay of the
+decoherence) to carry the meaning. The type is Inter, and the panels have thin
+borders, moderate radii and short transitions.
 
 The viewer is bilingual. The **language button** at the right of the header
 switches between Spanish and English; the choice is stored in the browser and
@@ -216,21 +240,22 @@ evaluated. On Qollab the same choice is applied by the generated prelude.
   so there it is blended while the direction swings along the shortest arc. The
   axis and the angle are checked against the end state (843 single-qubit steps of
   the example circuits match), and stepping back turns the opposite way.
-- The axes follow the legend: x red, z blue and vertical (|0⟩ up), y green.
-- The target qubits of the step are highlighted in yellow, and the corresponding
-  sphere is brighter.
-- Each ion carries a **decoherence heat**: its colour shifts towards red as it
-  spends the circuit idle. The heat is `1 − exp(−idle / DECOHERENCE_IDLE_STEPS)`,
+- The axes follow the legend: by default the three are greys told apart by
+  lightness, and z is vertical (|0⟩ up); each palette gives them its own colours.
+- The target qubits of the step are highlighted in warm white, and the
+  corresponding sphere is brighter.
+- Each ion carries a **decoherence heat**: its colour warms towards a dull clay
+  and dims as it spends the circuit idle. The heat is `1 − exp(−idle / DECOHERENCE_IDLE_STEPS)`,
   where `DECOHERENCE_IDLE_STEPS` is 30 and `idle` is the `inactivity` of the qubit (the steps in which no gate
   addressed it). The count is absolute and not a fraction of the circuit:
   coherence decays with the idle time itself (`exp(−t / T₂)`), so the same idle
   count gives the same colour in a short and in a long circuit. The scale is
   exaggerated on purpose, since the real idle error of the profiles (10⁻⁴ per
-  step) would not be visible. The ions nobody uses are the ones that turn red,
+  step) would not be visible. The ions nobody uses are the ones that turn clay,
   and the colour only grows. No backend change is needed.
 - A volumetric **laser beam** above each ion, from the lens down to the ion. It
   is dark by default and fires only for the target ions of a native gate: the
-  species colour for GPI and GPI2, and a neon-orange colour for MS and ZZ, which
+  species tint for GPI and GPI2, and a muted-sand colour for MS and ZZ, which
   lasts three times longer (see the laser paragraph above).
 - The probability `p(|1⟩)` of each qubit — the probability of measuring **1**,
   not 0 — is shown with a bar in the **Probabilities** panel.
@@ -240,10 +265,11 @@ evaluated. On Qollab the same choice is applied by the generated prelude.
   accumulated fidelity of the current step: its label (*Fidelity*), the percentage,
   a bar and the
   **total error** (the fidelity that was lost, `100 − fidelity`). The bar is
-  green above 99 %, amber above 95 % and red below, and the error value takes the
-  same colour. Below it, the **accumulated cost** of the current step is shown.
+  warm white above 99 %, muted sand above 95 % and dull clay below, and the
+  error value takes the same colour. Below it, the **accumulated cost** of the
+  current step is shown.
 - When a gate is applied, the fidelity that it subtracted (the difference with
-  the previous step, for example `−0.53`) is popped over the panel as a red
+  the previous step, for example `−0.53`) is popped over the panel as a clay
   number that floats up and fades, like a damage number in a game. At step 0 the
   panel shows the initial fidelity of the backend.
 - The **Step details** panel shows a large **operation badge** (colour-coded by
@@ -373,7 +399,7 @@ back to the default profile. Esc, a click outside or the button close the panel.
 
 | Profile | What it does |
 | --- | --- |
-| Default | The default look: a solid sphere with a dim shell and a thick, bright vector. |
+| Default | The default look: a solid sphere with a dim shell, a thick, bright vector and the simplest detail (no dots or angle sweeps). |
 | Focus on the vector | Hides the environment, the trap, the horizontal layer, the lasers and the phonon bus, dims the light and thickens the vector. |
 | High contrast | A palette of saturated colours on a dark scene without the environment, and stronger text and borders in the interface. |
 | Colour blindness | The Okabe and Ito palette (orange, sky blue and yellow axes, a pink vector) and the numbers of each vector. |
@@ -416,6 +442,35 @@ mouse, the touch screen or the keyboard (Enter or Space on a focused button), so
 the camera can be moved without the letter keys and without a right button. The step is announced to screen readers in a
 polite live region (*Step 3 of 7: GPI2 on q0. Fidelity 99.44 %.*).
 
+## Naming the parts of the scene {.unnumbered}
+
+A click (or a tap) on the scene names what is under the pointer: the card at the
+top left of the stage shows the name and one line about what that part does. It
+is the quickest way to learn what a trapped-ion quantum computer is made of: the
+ions and their Bloch spheres, the laser heads and their beams, the trap chip
+with its substrate, RF rails and DC control electrodes, its carrier and mount,
+the magnetic-field coils and their posts, the vacuum chamber and its viewports,
+the optical table, the fibre collimator, the readout objective and the mirror,
+the phonon bus and its waves.
+
+The name follows the language of the page (Spanish or English), and the parts of
+one ion carry its label (*Ion q₁*, *Laser head for q₁*). The card is closed with
+its cross or with Esc, and a click that starts a camera drag does not select
+anything. On a computer the cursor becomes a pointer over a part that can be
+named; on a touch screen, the tap selects it.
+
+Only the parts that can actually be seen are named: a group hidden in *What is
+shown* cannot be clicked, and a part that is faded out at that moment (the
+vertical beam at rest, the phonon bus outside a two-qubit gate) is skipped until
+it lights up. The ions are not meshes but a sphere drawn by a shader inside a
+box, so the inspector tests their sphere by hand instead of the box.
+
+The table of names lives in `js/components.js`, and the table tags each object
+with a `part` id where the object is built (`markPart`). `js/inspect.js` casts a
+ray through the pointer, takes the nearest tagged surface, and tests the sphere
+of every ion. A click on empty space, or on a part that has no name, closes the
+card.
+
 ## The sound of the gates {.unnumbered}
 
 Every native gate has a sound, synthesised in the browser with the Web Audio API
@@ -448,20 +503,20 @@ circuit does not put thousands of nodes in the page.
 
 one wire per qubit and one column per step, with the native gates in order
 (GPI, GPI2, MS, ZZ and VirtualZ as a dashed `Z`), in the palette of the interface:
-plum boxes for the single-qubit gates, neon rose for the entanglers (like the badge
-of the step details) and a muted dashed outline for VirtualZ. A two-qubit gate is a box on
+dark graphite boxes for the single-qubit gates, light platinum for the entanglers
+(like the badge of the step details) and a muted dashed outline for VirtualZ. A two-qubit gate is a box on
 each target joined by a vertical line, which crosses the wires in between when
 the qubits are not adjacent. It reads only `steps[].operation`, `targets` and
 `step`, so the JSON contract is not changed.
 
 - The gates that were applied are filled, the current one has a warm white
-  border and a soft glow, and the ones to come are dimmed. A lilac column marks the
-  current step.
+  border and a soft glow, and the ones to come are dimmed. A soft grey column
+  marks the current step.
 - A click on a gate goes to its step and stops the play. The strip scrolls by
   itself to keep the current step in the middle. A tooltip gives the step, the
   operation, the qubits and the accumulated fidelity.
 - While the pointer is over a gate (or a box has the keyboard focus), a **selection
-  marker** fades in around its ions: four thin neon rose arcs that face the camera
+  marker** fades in around its ions: four thin warm-white arcs that face the camera
   and turn slowly, like the selection of a unit in a game. A two-qubit gate marks
   both ions. It is `selection.js`, driven by `state.hovered`.
 - For **long circuits**, the **−** and **+** buttons in the header change the zoom
@@ -489,7 +544,7 @@ the qubits are not adjacent. It reads only `steps[].operation`, `targets` and
 ## When a circuit cannot be shown {.unnumbered}
 
 The viewer always opens, even when the compilation fails. A failure puts a short
-red line under the controls and a **card over the scene** (`reportError` in
+a clay line under the controls and a **card over the scene** (`reportError` in
 `utils.js`) that cannot be missed; the cross closes it, and a successful load
 removes it. A machine that QViz does not support (IBM, AWS or any other that is
 not IonQ or the built-in simulator) gets its own card: "Machine not supported",
@@ -512,12 +567,13 @@ The measurement is also shown in the scene as **state-dependent fluorescence**
 The individual vertical lasers are not fired; the horizontal layer does the
 illumination.
 
-1. A broad **readout beam** floods the whole chain (the global beam turns green
-   and bright).
+1. A broad **readout beam** floods the whole chain (the global beam turns warm
+   white and bright).
 2. An ion in `|1⟩` is on resonance and scatters photons, so it **glows**; an ion
    in `|0⟩` is off resonance and **stays dark**.
-3. The photons are collected by the **side readout lens**: a stream of particles
-   flies from every `|1⟩` ion into the lens.
+3. The photons are collected by the **readout objective**, on the axis
+   perpendicular to the chain: a stream of particles flies from every `|1⟩` ion
+   into the objective.
 4. The outcome is resolved: a **`|0⟩` or `|1⟩` badge** appears above every ion.
 
 The animation uses the most likely outcome of the sampled shots, and runs next to
@@ -585,10 +641,10 @@ holds the style, and the script starts at `source/frontend/js/main.js`.
 | `js/three-addons.js` | Loads the three.js addons, with a fallback. |
 | `js/laser.js` | Loads the laser model, and builds the volumetric beams and their colour. |
 | `js/phonon.js` | Builds the phonon bus, and runs the jiggle and the synchronized halo of a two-qubit gate. |
-| `js/trap.js` | Builds the surface-trap chip (substrate, gold pads and field rings) and lights the active electrodes. |
-| `js/horizontal.js` | Builds the horizontal layer (the global beam cylinder, the guide rail, the side optics) and animates it, including the intro pulse. |
-| `js/measurement.js` | Runs the state-dependent fluorescence animation (readout beam, flares, photons and state badges). |
-| `js/environment.js` | Builds the vacuum chamber and optical table (breadboard, coils, collimators, viewport) and sets the fog and lights. |
+| `js/trap.js` | Builds the surface-electrode trap chip (substrate, ground strip, RF rails, segmented DC electrodes, carrier, wire bonds and copper mount) and lights the target electrodes. |
+| `js/horizontal.js` | Builds the horizontal layer (the global beam, the phonon guide rail, the fibre collimator, the mirror and the readout objective) and animates it, including the intro pulse. |
+| `js/measurement.js` | Runs the state-dependent fluorescence animation (readout beam, flares, photons to the objective and state badges). |
+| `js/environment.js` | Builds the vacuum chamber cutaway, the optical breadboard and the magnetic-field coils, and sets the fog and lights. |
 | `js/scene.js` | The scene, the camera, the render loop and the frame-rate counter. |
 | `js/panels.js` | The panels (probabilities, simulation details, step details), the fidelity and the measurement. |
 | `js/data.js` | Loads a visualization and moves through its steps. |
@@ -596,6 +652,8 @@ holds the style, and the script starts at `source/frontend/js/main.js`.
 | `js/host.js` | The two services that need Python (compile and measure), through `window.QVIZ_HOST` or the local server, and the availability probe. |
 | `js/timeline.js` | The circuit timeline strip: builds the wires and gates, and marks the current step. It does not import `data.js` or `controls.js` (the controls wire the click). |
 | `js/selection.js` | The selection marker around the ions of the gate that the pointer is over in the timeline. |
+| `js/components.js` | The names and the one-line explanations of the parts of the scene, in Spanish and English, and the `markPart` helper that tags an object. |
+| `js/inspect.js` | The inspector: the click, the tap and the hover cursor that name the part under the pointer, and the card of the stage. |
 | `js/controls.js` | The playback bar (step buttons, play, reset, slider) and the drag and drop. |
 
 No module imports a module that imports it back, so the dependency graph is easy

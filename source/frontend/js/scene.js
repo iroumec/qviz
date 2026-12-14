@@ -16,6 +16,7 @@ import { createHorizontalLayer, updateHorizontal } from "./horizontal.js";
 import { createMeasurement, updateMeasurement } from "./measurement.js";
 import { createSelection, updateSelection } from "./selection.js";
 import { applyAtmosphere, createEnvironment } from "./environment.js";
+import { markPart } from "./components.js";
 
 /** A small text sprite, used as the label above an ion. */
 function makeLabel(text) {
@@ -23,7 +24,7 @@ function makeLabel(text) {
   canvas.width = 128;
   canvas.height = 64;
   const context = canvas.getContext("2d");
-  context.fillStyle = "#e6ecff";
+  context.fillStyle = "#e9e6df";
   context.font = "bold 40px system-ui, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
@@ -62,12 +63,12 @@ function updateValueLabel(qubit) {
   const canvas = qubit.valueLabel.userData.canvas;
   const context = canvas.getContext("2d");
   context.clearRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = "#f1ebef";
+  context.fillStyle = "#e9e6df";
   context.font = "600 30px ui-monospace, monospace";
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.lineWidth = 6;
-  context.strokeStyle = "rgba(18, 16, 22, 0.9)";
+  context.strokeStyle = "rgba(14, 15, 17, 0.9)";
   context.strokeText(text, canvas.width / 2, canvas.height / 2);
   context.fillText(text, canvas.width / 2, canvas.height / 2);
   qubit.valueLabel.material.map.needsUpdate = true;
@@ -229,11 +230,14 @@ export function buildScene(n) {
 
     const device = createLaserHead();
     device.position.set(x, LENS_Y, 0);
+    markPart(device, "laserHead", i);
     lasers.add(device);
 
-    const lightColor = (i % 2 === 0) ? 0xff00aa : 0x0088ff;
-    const pointLight = new THREE.PointLight(lightColor, 2.0, 7.0);
-    pointLight.userData.base = 2.0;
+    // The soft pool of light under every ion is neutral: it lifts the
+    // electrodes without adding a second colour to the scene.
+    const lightColor = 0xfff3e6;
+    const pointLight = new THREE.PointLight(lightColor, 1.1, 5.5);
+    pointLight.userData.base = 1.1;
     pointLight.position.set(x, 0, 0);
     state.three.world.add(pointLight);
     state.three.ionLights.push(pointLight);
@@ -253,30 +257,44 @@ export function buildScene(n) {
   }
   state.three.world.add(labels, values, lasers, bus);
 
-  // A rail above the chain holds every laser head, on a post at each end.
+  // A rail above the chain holds every laser head. It sits behind the chain, on
+  // a post at each end, so its posts never cross the ions from the front view;
+  // a short arm reaches forward over every head.
   const railY = LENS_Y + 1.7;
-  const railWidth = (n - 1) * SPACING + 4;
-  const railMaterial = new THREE.MeshStandardMaterial({ color: 0x1b1b21, metalness: 0.85, roughness: 0.35 });
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(railWidth, 0.28, 0.6), railMaterial);
-  rail.position.set(0, railY, 0);
+  const railZ = -1.4;
+  const railWidth = (n - 1) * SPACING + 10;
+  const railMaterial = new THREE.MeshStandardMaterial({ color: 0x17181a, metalness: 0.85, roughness: 0.4 });
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(railWidth, 0.2, 0.3), railMaterial);
+  rail.position.set(0, railY, railZ);
   state.three.world.add(rail);
-  const railPostGeometry = new THREE.CylinderGeometry(0.1, 0.13, railY - TABLE_TOP, 12);
+  markPart(rail, "laserRail");
+  const armGeometry = new THREE.BoxGeometry(0.1, 0.1, -railZ);
+  for (let i = 0; i < n; i++) {
+    const x = (i - (n - 1) / 2) * SPACING;
+    const arm = new THREE.Mesh(armGeometry, railMaterial);
+    arm.position.set(x, railY - 0.1, railZ / 2);
+    state.three.world.add(arm);
+    markPart(arm, "laserRail");
+  }
+  const railPostGeometry = new THREE.CylinderGeometry(0.08, 0.1, railY - TABLE_TOP, 12);
   for (const x of [-railWidth / 2 + 0.35, railWidth / 2 - 0.35]) {
     const post = new THREE.Mesh(railPostGeometry, railMaterial);
-    post.position.set(x, (railY + TABLE_TOP) / 2, 0);
+    post.position.set(x, (railY + TABLE_TOP) / 2, railZ);
     state.three.world.add(post);
+    markPart(post, "laserRail");
   }
 
   // The phonon bus of a two-qubit gate (hidden until one runs).
   state.three.busMesh = createPhononBus();
   if (state.three.busMesh) bus.add(state.three.busMesh);
 
-  // The surface-trap chip under the chain, with a field ring per ion.
+  // The surface-trap chip under the chain: substrate, RF rails, segmented DC
+  // electrodes, carrier and mount.
   const trap = createIonTrap(n);
   state.three.world.add(trap);
 
-  // The horizontal optical layer: the global beam sheet, the phonon guide rail
-  // and the side optics at the ends of the chain.
+  // The horizontal optical layer: the global beam, the phonon guide rail and
+  // the side optics around the chain.
   const horizontal = createHorizontalLayer(n);
   state.three.world.add(horizontal);
 
@@ -299,8 +317,8 @@ export function buildScene(n) {
 /** Fit the camera distance to the length of the chain. */
 function computeFitRadius() {
   if (!state.three.camera || state.qubits.length === 0) return;
-  const halfX = ((state.qubits.length - 1) / 2) * SPACING + 9.5;
-  const halfY = 6.2;
+  const halfX = ((state.qubits.length - 1) / 2) * SPACING + 7.0;
+  const halfY = 5.4;
   const vFov = (state.three.camera.fov * Math.PI) / 180;
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * state.three.camera.aspect);
   state.orbit.fitRadius = Math.max(
@@ -514,7 +532,7 @@ export async function initThree() {
   const stage = document.getElementById("stage");
   state.three.renderer = new THREE.WebGLRenderer({ antialias: true });
   state.three.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  state.three.renderer.setClearColor(0x121016, 1);
+  state.three.renderer.setClearColor(0x0e0f11, 1);
   state.three.renderer.toneMapping = THREE.ACESFilmicToneMapping;
   state.three.renderer.toneMappingExposure = BASE_EXPOSURE;
   stage.appendChild(state.three.renderer.domElement);
@@ -532,11 +550,11 @@ export async function initThree() {
 
   const chamberLights = applyAtmosphere(state.three.scene);
 
-  const directionalLight = new THREE.DirectionalLight(0xaabbff, 1.2);
+  const directionalLight = new THREE.DirectionalLight(0xf3f0e9, 1.1);
   directionalLight.position.set(5, 12, 7);
   state.three.scene.add(directionalLight);
 
-  state.laser.movingLight = new THREE.PointLight(0xffffff, 20.0, 20);
+  state.laser.movingLight = new THREE.PointLight(0xffffff, 14.0, 20);
   state.three.scene.add(state.laser.movingLight);
 
   // The lights that the brightness of the view scales, with their base values.
@@ -629,7 +647,7 @@ export function animate(time) {
     array[i * 3 + 0] = vector[0];
     array[i * 3 + 1] = vector[2];
     array[i * 3 + 2] = -vector[1];
-    qubit.label.material.color.setHex(qubit.isTarget ? 0xffd166 : 0xe6ecff);
+    qubit.label.material.color.setHex(qubit.isTarget ? 0xffffff : 0xd6d3cc);
     if (state.view.valueLabels) updateValueLabel(qubit);
     if (state.three.laserActive) {
       state.three.laserActive.array[i] = laserIntensity(qubit, time);

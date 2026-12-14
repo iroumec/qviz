@@ -13,12 +13,14 @@ const STORAGE_VERSION = 1;
 
 /** The palettes of the sphere. The colours are `#rrggbb`, shown as they are. */
 export const PALETTES = {
+  // Graphite and warm white: the sphere is a fine wireframe whose axes are told
+  // apart by lightness, and the state vector is the only bright thing.
   default: {
-    axisX: "#ff1a1a", axisY: "#1aff1a", axisZ: "#1a66ff",
-    vector: "#e60dff", tip: "#ff59ff",
-    sphere: "#4db3ff", lines: "#3380e6",
-    dotsStart: "#1acdff", dotsEnd: "#ff1a99",
-    sweepAzimuth: "#1a99ff", sweepPolar: "#ffb31a",
+    axisX: "#6e7074", axisY: "#8e9093", axisZ: "#c9c5bc",
+    vector: "#f6f3ec", tip: "#ffffff",
+    sphere: "#5a5d61", lines: "#a29f99",
+    dotsStart: "#4a4c4f", dotsEnd: "#a5a49f",
+    sweepAzimuth: "#9d9a93", sweepPolar: "#6f7175",
   },
   // Okabe and Ito: told apart by the three kinds of colour blindness.
   okabe: {
@@ -49,7 +51,7 @@ export const DEFAULT_VIEW = {
   profile: "default",
   palette: "default",
   sphereBlend: "solid", // "solid" covers what is behind; "glow" adds to it
-  sphereDetail: "full", // "full", "simple" (no dots or sweeps) or "outline"
+  sphereDetail: "simple", // "full", "simple" (no dots or sweeps) or "outline"
   sphereGlow: 0.3, // the gain of the sphere (its shell, circles and dots)
   vectorGain: 2, // the brightness of the state vector and its tip
   vectorWidth: 1.8, // the thickness of the state vector and its tip

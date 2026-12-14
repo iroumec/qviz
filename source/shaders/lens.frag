@@ -6,12 +6,12 @@ varying mat3 vNormalMatrix;
 varying vec3 vWorldPosition;
 
 
-const vec3  LENS_BASE_COLOR     = vec3(0.01, 0.01, 0.015); 
-const float LENS_OPACITY        = 0.70;                    
+const vec3  LENS_BASE_COLOR     = vec3(0.015, 0.015, 0.017);
+const float LENS_OPACITY        = 0.80;
 
-const float CHROMA_INTENSITY_R  = 0.10;
-const float CHROMA_INTENSITY_G  = 0.08;
-const float CHROMA_INTENSITY_B  = 0.05;
+const float CHROMA_INTENSITY_R  = 0.03;
+const float CHROMA_INTENSITY_G  = 0.024;
+const float CHROMA_INTENSITY_B  = 0.018;
 
 const vec2  CHROMA_RANGE_R      = vec2(0.7, 1.0);          
 const vec4  CHROMA_RANGE_G      = vec4(0.4, 0.8, 0.8, 1.0);

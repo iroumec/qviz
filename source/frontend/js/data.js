@@ -12,6 +12,7 @@ import { defaultFile, isCircuitFile, isVisualization, manifestEntries } from "./
 import { state } from "./state.js";
 import { clearErrorCard, reportError, setError, setStatus, t } from "./utils.js";
 import { buildScene, updatePerf } from "./scene.js";
+import { clearPart } from "./inspect.js";
 import { buildTimeline, highlightStep } from "./timeline.js";
 import {
   announceStep,
@@ -40,6 +41,7 @@ export function loadData(obj) {
   state.data = obj;
   state.stepIndex = 0;
   buildScene(state.data.total_qubits);
+  clearPart();
   buildReadouts(state.data.total_qubits);
   updateSimulationDetails();
   buildTimeline(state.data);

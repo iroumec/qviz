@@ -39,10 +39,10 @@ function parseMaterialDictionary(mtlText) {
 /** Build the three materials used by the meshes of the laser. */
 function buildMaterials() {
   state.laser.plasticMaterial = new THREE.MeshStandardMaterial({
-    color: 0x111111, roughness: 0.5, metalness: 0.3, flatShading: false,
+    color: 0x121315, roughness: 0.5, metalness: 0.3, flatShading: false,
   });
   state.laser.metalMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff, roughness: 0.3, metalness: 1.0, envMapIntensity: 2.0,
+    color: 0x9a9b9d, roughness: 0.35, metalness: 0.9, envMapIntensity: 1.2,
     flatShading: false,
   });
   state.laser.customLensMaterial = new THREE.ShaderMaterial({
@@ -84,14 +84,18 @@ function prepareMesh(mesh, dictionary) {
  * A detailed laser head for one ion: a fiber connector, a mounting flange with
  * bolts, a body with a focusing ring, a front barrel and a glass aperture. It
  * points down, so the beam leaves the aperture at the bottom.
+ *
+ * The viewer draws one head per ion so the targeted ions can be told apart. In
+ * a real trapped-ion setup the addressing beams are usually shaped and steered
+ * by shared acousto-optic modulators outside the chamber.
  */
 export function createLaserHead() {
   const group = new THREE.Group();
-  const anodized = new THREE.MeshStandardMaterial({ color: 0x1b1b21, metalness: 0.85, roughness: 0.35 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0xc2c8d2, metalness: 1.0, roughness: 0.15 });
-  const brass = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 1.0, roughness: 0.25 });
+  const anodized = new THREE.MeshStandardMaterial({ color: 0x151618, metalness: 0.85, roughness: 0.4 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xa3a4a6, metalness: 1.0, roughness: 0.25 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0x9b8d74, metalness: 1.0, roughness: 0.3 });
   const glass = new THREE.MeshStandardMaterial({
-    color: 0x1b2f4a, metalness: 0.6, roughness: 0.05, emissive: 0x0a2233, emissiveIntensity: 0.6,
+    color: 0x14161a, metalness: 0.6, roughness: 0.05, emissive: 0x0a0b0d, emissiveIntensity: 0.3,
   });
   const add = (mesh, y) => { mesh.position.y = y; group.add(mesh); return mesh; };
 
@@ -143,25 +147,26 @@ export async function loadLaserModel() {
 /**
  * The colour of the laser, from the trapped-ion species of the backend.
  *
- * Ytterbium (Aria, Harmony) is simulated as neon magenta, barium (Forte) as
- * green, and anything else (unknown, or a backend without a species) as an
- * ultraviolet violet.
+ * The scene is monochrome, so the species colours are kept as a faint tint of a
+ * warm white: ytterbium (Aria, Harmony) leans violet, barium (Forte) leans green,
+ * and a backend without a species stays neutral. A two-qubit gate uses the
+ * muted sand of the entangler instead (see ``laserPulseFor``).
  */
 export function laserColorFor(backend) {
   const name = String(backend || "").toLowerCase();
-  if (name.includes("forte")) return new THREE.Color(0.1, 1.0, 0.2);
+  if (name.includes("forte")) return new THREE.Color(0.82, 0.88, 0.83);
   if (name.includes("aria") || name.includes("harmony")) {
-    return new THREE.Color(0.8, 0.1, 1.0);
+    return new THREE.Color(0.9, 0.86, 0.93);
   }
-  return new THREE.Color(0.5, 0.0, 0.8);
+  return new THREE.Color(0.88, 0.88, 0.88);
 }
 
 /**
  * The pulse of one native operation, or ``null`` when it fires no laser.
  *
- * The colour is the species colour of the backend (see ``laserColorFor``) for
- * the single-qubit gates, and the entangler colour (neon orange) for the
- * two-qubit gates. The length is ``LASER_PULSE_MS`` for a GPI2,
+ * The colour is the species tint of the backend (see ``laserColorFor``) for the
+ * single-qubit gates, and the entangler colour (muted sand) for the two-qubit
+ * gates. The length is ``LASER_PULSE_MS`` for a GPI2,
  * ``LASER_GPI_FACTOR`` times that for a GPI, and ``LASER_ENTANGLER_FACTOR``
  * times that for MS and ZZ. The virtual Z fires nothing.
  */

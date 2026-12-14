@@ -24,21 +24,39 @@ export const SPACING = 3.0;
 export const MOVE_SPEED = 1.0;
 
 // The surface-trap chip under the ion chain. The ions float at y = 0, so the
-// top of the substrate sits below them and the field rings encircle the chain.
+// top of the substrate sits below them. Two radio-frequency rails flank the
+// central channel, and segmented direct-current electrodes sit outside them.
 export const TRAP_TOP = -1.6;
 export const TRAP_THICKNESS = 0.4;
 export const TRAP_DEPTH = 5.0;
 export const TRAP_MARGIN = 2.4;
 export const TRAP_PAD_SPACING = SPACING / 4;
-export const TRAP_PAD_WIDTH = 0.45;
-export const TRAP_PAD_LENGTH = 1.5;
-export const TRAP_PAD_HEIGHT = 0.1;
-export const TRAP_PAD_Z = 1.45;
-export const TRAP_RING_RADIUS = 1.3;
-export const TRAP_RING_TUBE = 0.025;
+export const TRAP_PAD_WIDTH = 0.48;
+export const TRAP_PAD_LENGTH = 1.0;
+export const TRAP_PAD_HEIGHT = 0.07;
+export const TRAP_PAD_Z = 1.5;
+export const TRAP_RAIL_Z = 0.42;
+export const TRAP_RAIL_WIDTH = 0.28;
+export const TRAP_RAIL_HEIGHT = 0.055;
+export const TRAP_RAIL_MARGIN = 0.65;
+export const TRAP_CARRIER_MARGIN = 0.7;
+export const TRAP_CARRIER_THICKNESS = 0.32;
+
+// The cutaway vacuum chamber: an octagonal flange around the trapping zone. Its
+// radius leaves room for the chip and keeps the optics outside the chamber.
+export function chamberRadius(n) {
+  const half = ((n - 1) * SPACING) / 2;
+  return Math.max(5.0, half + TRAP_MARGIN + 1.0);
+}
+
+// The distance from the centre of the chain to the side optics (beam launcher
+// and mirror) and to the readout objective, beyond the chamber viewports.
+export function opticsDistance(n) {
+  return chamberRadius(n) + 1.8;
+}
 
 // The horizontal optical layer: the global Raman beam (a cylinder through the
-// ions) and the phonon guide rail that run along the chain, and the side optics.
+// ions), the phonon guide rail, and the optics around the chain.
 export const GLOBAL_BEAM_RADIUS = 0.4;
 export const GLOBAL_BEAM_OPACITY = 0.18;
 export const RAIL_RADIUS = 0.03;
@@ -46,7 +64,6 @@ export const RAIL_EXTRA = 4.0;
 export const WAVE_RING_COUNT = 5;
 export const WAVE_RING_RADIUS = 0.45;
 export const WAVE_RING_TUBE = 0.02;
-export const OPTICS_MARGIN = 4.0;
 
 // At the start of the simulation the global beam is emitted once to prepare the
 // ions; INTRO_MS is how long that preparation pulse lasts.
@@ -110,15 +127,15 @@ export const LASER_GPI_FACTOR = 2;
 export const LASER_ENTANGLER_FACTOR = 3;
 
 // The colour of the two-qubit entangler laser (MS and ZZ), in linear RGB: a
-// neon orange, so a two-qubit gate is told apart from the species colour of the
-// single-qubit gates.
-export const LASER_ENTANGLER_COLOR = [1.0, 0.5, 0.05];
+// muted sand, so a two-qubit gate is told apart from the cooler white of the
+// single-qubit gates without breaking the grey scale of the scene.
+export const LASER_ENTANGLER_COLOR = [0.95, 0.84, 0.66];
 
 // The phonon bus: the energy tube that joins the two ions of a two-qubit gate
 // while it runs. It passes through the ions in between, because the whole chain
 // is one elastic spring.
 export const BUS_RADIUS = 0.14;
-export const BUS_OPACITY = 0.85;
+export const BUS_OPACITY = 0.7;
 
 // The mechanical jiggle of the ions while a two-qubit gate runs. The targets
 // swing more than the ions in between (which resonate with the chain), and the
@@ -154,9 +171,9 @@ export const OPERATIONS = {
 
 // The selection marker that appears around the ions of a gate when the pointer
 // is over it in the timeline: four thin arcs, subtle but visible.
-export const SELECTION_COLOR = 0xf05291; // neon rose, the colour of a target
+export const SELECTION_COLOR = 0xe6e2d9; // warm white, the colour of a target
 export const SELECTION_RADIUS = 1.7;
-export const SELECTION_OPACITY = 0.85;
+export const SELECTION_OPACITY = 0.6;
 export const SELECTION_FADE_MS = 90; // time constant of the fade
 
 // The strength of the environment light (RoomEnvironment). three.js 0.163 and

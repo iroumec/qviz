@@ -2,19 +2,20 @@
 //
 // A broad horizontal readout beam floods the whole chain (the horizontal layer
 // does the illumination). An ion in |1> scatters photons and glows; an ion in
-// |0> is off resonance and stays dark. The photons are collected by the side
-// readout lens, and a |0> or |1> badge is shown above every ion once the
-// measurement resolves. The individual vertical lasers are not fired.
+// |0> is off resonance and stays dark. The photons are collected by the readout
+// objective on an axis perpendicular to the chain, and a |0> or |1> badge is
+// shown above every ion once the measurement resolves. The individual vertical
+// lasers are not fired.
 
 import * as THREE from "three";
 import { state } from "./state.js";
 import { ket } from "./utils.js";
-import { INTRO_MS, OPTICS_MARGIN, SPACING } from "./config.js";
+import { INTRO_MS, SPACING, opticsDistance } from "./config.js";
 
-const READOUT_COLOR = 0x54ff9f;
-const GATE_BEAM_COLOR = 0x00f3ff;
-const ONE_COLOR = "#8ef0ff";
-const ZERO_COLOR = "#8b98b8";
+const READOUT_COLOR = 0xe8e5de;
+const GATE_BEAM_COLOR = 0xd9d6cf;
+const ONE_COLOR = "#f4f1ea";
+const ZERO_COLOR = "#77787b";
 const FLARE_SCALE = 3.4;
 const BADGE_Y = 1.9;
 const MAX_PARTICLES = 240;
@@ -115,7 +116,7 @@ export function createMeasurement(n) {
  * Start the animation for one measurement outcome (0 or 1 per ion).
  *
  * The photons are spread over the ions that are in |1>, and each is given a
- * phase and a small offset so the stream converges on the readout lens.
+ * phase and a small offset so the stream converges on the readout objective.
  */
 export function startMeasurement(outcome) {
   const data = state.three.measure;
@@ -134,7 +135,7 @@ export function startMeasurement(outcome) {
       ion: ones[p % ones.length],
       phase: Math.random(),
       offsetY: (Math.random() - 0.5) * 1.6,
-      offsetZ: (Math.random() - 0.5) * 1.6,
+      offsetX: (Math.random() - 0.5) * 1.6,
     });
   }
 
@@ -186,14 +187,14 @@ export function updateMeasurement(time) {
     data.flares[i].material.opacity = one ? glow * flicker : 0;
   }
 
-  // Phase 3: photons stream from the |1> ions to the readout lens.
+  // Phase 3: photons stream from the |1> ions to the readout objective.
   const stream = ramp(t, STREAM_START, STREAM_START + 100) * (1 - ramp(t, STREAM_END - 50, STREAM_END + 100));
   const positions = data.particles.geometry.attributes.position;
   if (stream <= 0) {
     data.particles.material.opacity = 0;
   } else {
     const count = state.qubits.length;
-    const lensX = -(((count - 1) / 2) * SPACING + OPTICS_MARGIN);
+    const lensZ = -(opticsDistance(count) - 0.7);
     for (let p = 0; p < MAX_PARTICLES; p++) {
       const a = data.assign[p];
       if (!a) {
@@ -202,8 +203,13 @@ export function updateMeasurement(time) {
       }
       const progress = ((time - measure.start - STREAM_START) / 700 + a.phase) % 1;
       const ionX = state.qubits[a.ion].x;
-      const x = ionX + (lensX - ionX) * progress;
-      positions.setXYZ(p, x, a.offsetY * (1 - progress), a.offsetZ * (1 - progress));
+      const remaining = 1 - progress;
+      positions.setXYZ(
+        p,
+        ionX * remaining + a.offsetX * remaining,
+        a.offsetY * remaining,
+        lensZ * progress
+      );
     }
     positions.needsUpdate = true;
     data.particles.material.opacity = stream * 0.9;

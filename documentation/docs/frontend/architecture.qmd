@@ -29,8 +29,12 @@ downwards, from the entry to the foundation.
 | Foundation | `state`, `config`, `utils`, `shaders`, `three-addons`, `demo` | Constants, shared state, small helpers and loading. They import almost nothing. |
 | Scene | `scene`, `laser`, `phonon`, `trap`, `horizontal`, `measurement`, `selection`, `environment` | Build the three.js objects and update them every frame. |
 | Data | `data`, `host`, `settings` | Load a visualization, talk to Python, and keep the view options. |
-| Interface | `controls`, `panels`, `timeline`, `viewpanel`, `camerapad` | The buttons, panels and the timeline strip. |
+| Interface | `controls`, `panels`, `timeline`, `viewpanel`, `camerapad`, `inspect` | The buttons, panels, the timeline strip and the inspector of the scene. |
 | Entry | `main` | Wires everything at start-up. |
+
+The names of the parts (`components.js`) are plain data that the scene layer and
+the inspector share, so they sit with the foundation even though only the
+inspector reads them.
 
 Some imports go sideways or upwards, for example `data.js` imports `panels.js` and
 `timeline.js` to refresh them when the step changes, and `scene.js` imports
@@ -102,11 +106,11 @@ are embedded in `main.js`).
 
 | Pair | Mesh | What it draws |
 | --- | --- | --- |
-| `bloch.vert` / `bloch.frag` | One `InstancedMesh`, one instance per ion | The Bloch sphere: shell, great circles, axes, the state vector and its tip, the halo of an entangled ion and the red tint of decoherence. Per-instance attributes: `instancePsi`, `instanceEntangled`, `instanceDecoherence`. |
+| `bloch.vert` / `bloch.frag` | One `InstancedMesh`, one instance per ion | The Bloch sphere: shell, great circles, axes, the state vector and its tip, the halo of an entangled ion and the clay tint of decoherence. Per-instance attributes: `instancePsi`, `instanceEntangled`, `instanceDecoherence`. |
 | `laser.vert` / `laser.frag` | One instanced box per ion | A volumetric laser beam, found by ray marching inside the box. `instanceActive` is the intensity of each beam; it is `0` unless the gate of the step fires on that ion. |
 | `lens.vert` / `lens.frag` | The lens of each laser head | Glass with a dark base and chromatic edges. |
 | `bus.vert` / `bus.frag` | A tube between the two targets of an MS or ZZ gate | The phonon bus: two waves of different frequency that travel along the tube. |
-| `rail.vert` / `rail.frag` | A thin thread along the chain | The guide rail: a faint blue line that glows amber between the two ions of a running two-qubit gate. |
+| `rail.vert` / `rail.frag` | A thin thread along the chain | The guide rail: a faint steel line that glows muted sand between the two ions of a running two-qubit gate. |
 
 The options of the *View and accessibility* panel reach the sphere shader as
 uniforms (`uAxisX`, `uVecColor`, `uSphereGain`, `uVectorWidth`, `uDetail`,
@@ -124,15 +128,23 @@ Each file of the *scene* layer builds one group of objects and exposes a
 | Module | Builds |
 | --- | --- |
 | `laser.js` | The laser heads that hang from a rail, the volumetric beams, and the colour and length of the pulse of each gate. |
-| `trap.js` | The chip of the surface trap: substrate, gold pads, field rings; lights the electrodes of the target ions. |
+| `trap.js` | The surface-electrode trap: substrate, ground strip, RF rails, segmented DC electrodes, ceramic carrier, wire bonds and copper mount; lights the electrodes of the target ions. |
 | `phonon.js` | The phonon bus, the jiggle of the ions and the synchronized halo after a two-qubit gate. |
-| `horizontal.js` | The global beam, the guide rail and the side optics, and the intro pulse. |
-| `measurement.js` | The fluorescence animation: readout beam, flares of the ions in `|1⟩`, photons and state badges. |
+| `horizontal.js` | The global beam, the guide rail, the fibre collimator, the mirror and the readout objective, and the intro pulse. |
+| `measurement.js` | The fluorescence animation: readout beam, flares of the ions in `|1⟩`, photons to the objective and state badges. |
 | `selection.js` | Four arcs around the ions of the gate under the pointer in the timeline. |
-| `environment.js` | The optical table, the coils, the viewport frame, the fog and the lights. |
+| `environment.js` | The optical table, the vacuum chamber cutaway, the magnetic-field coils and posts, the fog and the lights. |
+
+`components.js` holds the table of names and `markPart`, the one call that tags
+an object with a `part` id (and with the ion for the parts of one ion). The
+builder files call it next to every object that has a name, which keeps the name
+of a part beside the code that shapes it. `inspect.js` does the rest: a raycast
+through the pointer, the nearest tagged surface, the sphere of every ion tested
+by hand (the shader draws it inside a box), and the card of the stage. A part
+that is hidden, or faded out at that moment, is skipped.
 
 Laser pulses depend on the gate: GPI2 lasts one base pulse (650 ms), GPI two, and
-MS or ZZ three, with the entangling pair in neon orange. A virtual Z fires no laser,
+MS or ZZ three, with the entangling pair in muted sand. A virtual Z fires no laser,
 because it is a change of the reference frame and not a physical operation. The
 automatic play waits for the pulse to end, so a long entangling gate is not cut.
 
