@@ -3,7 +3,15 @@
 
 import { OPERATIONS } from "./config.js";
 import { sampleStep } from "./host.js";
-import { clearMeasurement, startMeasurement } from "./measurement.js";
+import {
+  BRIGHT_PHOTONS,
+  DARK_PHOTONS,
+  PHOTON_THRESHOLD,
+  clearMeasurement,
+  startMeasurement,
+  summarizeMeasurement,
+} from "./measurement.js";
+import { formatUs, stepDurationUs } from "./timing.js";
 import { playMeasureSound } from "./sound.js";
 import { state } from "./state.js";
 import { ketMath, probCorrectionMath, probOneMath, qubitMath, setError } from "./utils.js";
@@ -57,18 +65,27 @@ export function renderDetails(step) {
   if (typeof step.angle === "number") {
     html += `<tr><td>${TEXT.angle}</td><td>${step.angle.toFixed(4)}</td></tr>`;
   }
+  html += `<tr><td>${TEXT.duration}</td><td>${formatUs(stepDurationUs(step))}</td></tr>`;
+  html += `<tr><td>${TEXT.cumTime}</td><td>${formatUs(state.timing.cumulativeUs || 0)}</td></tr>`;
   html += `<tr><td>${TEXT.cumFidelity}</td><td>${step.cumulative_fidelity.toFixed(4)} %</td></tr>`;
   html += `<tr><td>${TEXT.cumCost}</td><td>$${step.cumulative_cost.toFixed(6)}</td></tr>`;
   html += "</table>";
 
-  html += `<table class="qubits"><thead><tr><th></th><th>${TEXT.virtualZ}</th>` +
-    `<th>${TEXT.inactivity}</th><th>${TEXT.fidelity}</th><th>${TEXT.vibration}</th></tr></thead><tbody>`;
+  html += `<div class="qubits-scroll"><table class="qubits"><thead><tr><th></th><th>${TEXT.virtualZ}</th>` +
+    `<th>${TEXT.inactivity}</th><th>${TEXT.purity}</th><th>${TEXT.fidelity}</th>` +
+    `<th>${TEXT.vibration}</th><th>${TEXT.crosstalk}</th></tr></thead><tbody>`;
   for (let q = 0; q < count; q++) {
+    const qubit = state.qubits[q] || {};
+    const idleUs = state.timing.idleUs && state.timing.idleUs[q] !== undefined
+      ? state.timing.idleUs[q] : (qubit.idleUs || 0);
+    const purity = qubit.purity !== undefined ? qubit.purity : 1;
+    const crosstalk = qubit.crosstalk || 0;
     html += `<tr><td>${qubitMath(q)}</td><td>${step.virtual_z[q].toFixed(2)}</td>` +
-      `<td>${step.inactivity[q]}</td><td>${step.fidelities[q].toFixed(2)}</td>` +
-      `<td>${step.vibration[q].toFixed(3)}</td></tr>`;
+      `<td>${step.inactivity[q]} · ${formatUs(idleUs)}</td>` +
+      `<td>${purity.toFixed(2)}</td><td>${step.fidelities[q].toFixed(2)}</td>` +
+      `<td>${step.vibration[q].toFixed(3)}</td><td>${crosstalk.toFixed(3)}</td></tr>`;
   }
-  html += "</tbody></table>";
+  html += "</tbody></table></div>";
   content.innerHTML = html;
 }
 
@@ -145,6 +162,8 @@ const TEXT = ENGLISH
       title: "QViz Trapped Ions",
       selectTitle: "Circuits generated in out/", fileTitle: "Circuit in OpenQASM 2 or 3",
       shotsTitle: "Number of shots", resetTitle: "Restart", prevTitle: "Previous step",
+      timeScale: "Time", timeScaleTitle: "Animation speed",
+      gateTimeTitle: "Physical duration of the pulse",
       nextTitle: "Next step", zoomIn: "Zoom in", zoomOut: "Zoom out",
       detailsHint: `Choose a circuit from the list or load your own in OpenQASM (<code>.qasm</code>): the <i>Load circuit</i> button, or drop the file.`,
       legend: "drag: rotate · right click: move · wheel: zoom · WASD + space/ctrl: move",
@@ -152,8 +171,13 @@ const TEXT = ENGLISH
       initial: `Initial state: every ion in ${ketMath(0)}.`,
       targets: "Target qubits",
       phases: "Phases (rad)", angle: "Angle (turns)",
+      duration: "Physical duration", cumTime: "Accumulated time",
+      histogram: "Outcome histogram", threshold: "Detection threshold",
+      fluorescence: "Dark / bright photons", confidence: "Confidence",
+      detected: "detected", photons: "photons",
       cumFidelity: "Accumulated fidelity", cumCost: "Accumulated cost",
-      virtualZ: "VirtualZ", inactivity: "Inact.", fidelity: "Fid.", vibration: "Vibr.",
+      virtualZ: "VirtualZ", inactivity: "Inact.", purity: "Purity",
+      fidelity: "Fid.", vibration: "Vibr.", crosstalk: "X-talk",
       op1q: "single-qubit gate", op2q: "two-qubit entangling gate", opvz: "virtual phase rotation",
     }
   : {
@@ -170,6 +194,8 @@ const TEXT = ENGLISH
       title: "QViz Trapped Ions",
       selectTitle: "Circuitos generados en out/", fileTitle: "Circuito en OpenQASM 2 o 3",
       shotsTitle: "Número de shots", resetTitle: "Reiniciar", prevTitle: "Paso anterior",
+      timeScale: "Tiempo", timeScaleTitle: "Velocidad de la animación",
+      gateTimeTitle: "Duración física del pulso",
       nextTitle: "Paso siguiente", zoomIn: "Acercar", zoomOut: "Alejar",
       detailsHint: `Elegí un circuito de la lista o cargá el tuyo en OpenQASM (<code>.qasm</code>): botón <i>Cargar circuito</i> o arrastrá el archivo.`,
       legend: "arrastrar: rotar · clic derecho: mover · rueda: zoom · WASD + espacio/ctrl: mover",
@@ -177,8 +203,13 @@ const TEXT = ENGLISH
       initial: `Estado inicial: todos los iones en ${ketMath(0)}.`,
       targets: "Qubits objetivo",
       phases: "Fases (rad)", angle: "Ángulo (turnos)",
+      duration: "Duración física", cumTime: "Tiempo acumulado",
+      histogram: "Histograma de resultados", threshold: "Umbral de detección",
+      fluorescence: "Fotones oscuro / brillante", confidence: "Confianza",
+      detected: "detectado", photons: "fotones",
       cumFidelity: "Fidelidad acumulada", cumCost: "Costo acumulado",
-      virtualZ: "VirtualZ", inactivity: "Inact.", fidelity: "Fidel.", vibration: "Vibr.",
+      virtualZ: "VirtualZ", inactivity: "Inact.", purity: "Pureza",
+      fidelity: "Fidel.", vibration: "Vibr.", crosstalk: "Crosstalk",
       op1q: "compuerta de un qubit", op2q: "compuerta entrelazadora de dos qubits", opvz: "rotación virtual de fase",
     };
 
@@ -188,6 +219,8 @@ export function initPanels() {
   if (select) select.setAttribute("aria-label", ENGLISH ? "Circuit" : "Circuito");
   const shots = document.getElementById("shots");
   if (shots) shots.setAttribute("aria-label", ENGLISH ? "Shots" : "Disparos");
+  const timeScale = document.getElementById("timeScale");
+  if (timeScale) timeScale.setAttribute("aria-label", ENGLISH ? "Time scale" : "Escala de tiempo");
   for (const node of document.querySelectorAll("[data-i18n]")) {
     const key = node.getAttribute("data-i18n");
     if (TEXT[key]) node.innerHTML = TEXT[key];
@@ -318,31 +351,27 @@ export async function runMeasurement() {
   if (at !== state.stepIndex || measured !== state.data) return;
   setError("");
 
-  // Little-endian: qubit 0 is the rightmost character.
-  const ones = new Array(n).fill(0);
-  for (const [bits, count] of sorted) {
-    for (let q = 0; q < n; q++) if (bits[n - 1 - q] === "1") ones[q] += count;
-  }
+  // The full sampled distribution feeds the histogram, the photon/threshold
+  // model and the 3D animation (not just the single most likely bitstring).
+  const stats = summarizeMeasurement(sorted, shots, fidelity);
+  startMeasurement(stats.outcome, stats);
+  playMeasureSound(stats.outcome);
 
-  // Play the 3D measurement animation with the most likely outcome: the |1>
-  // ions glow and send photons to the readout lens, the |0> ions stay dark.
-  const top = sorted[0][0];
-  const outcome = [];
-  for (let q = 0; q < n; q++) outcome[q] = top[n - 1 - q] === "1" ? 1 : 0;
-  startMeasurement(outcome);
-  playMeasureSound(outcome);
-
-  renderMeasurement(sorted, shots, p1, ones, fidelity, n, at);
+  renderMeasurement(stats, p1, n, at);
 }
 
-function renderMeasurement(sorted, shots, p1, ones, fidelity, n, step) {
-  const top = sorted.slice(0, 15);
+function renderMeasurement(stats, p1, n, step) {
+  const top = stats.histogram.slice(0, 15);
+  const maxCount = Math.max(1, ...stats.histogram.map((bin) => bin.count));
   const rows = top
-    .map(([bits, count]) => {
-      const percentage = (100 * count) / shots;
+    .map(({ bits, count, probability }) => {
+      const percentage = 100 * probability;
+      // Scale the bar to the most frequent outcome so rare bins stay visible,
+      // and print the probability in the label.
+      const barWidth = (100 * count) / maxCount;
       return (
         `<div class="measure-row"><span class="bits">${bits}</span>` +
-        `<div class="bar"><span style="width:${percentage.toFixed(1)}%"></span></div>` +
+        `<div class="bar"><span style="width:${barWidth.toFixed(1)}%"></span></div>` +
         `<span class="pct">${percentage.toFixed(1)}%</span></div>`
       );
     })
@@ -350,10 +379,13 @@ function renderMeasurement(sorted, shots, p1, ones, fidelity, n, step) {
 
   const qubitRows = [];
   for (let q = 0; q < n; q++) {
-    const measured = ones[q] / shots;
+    const item = stats.detection[q];
+    const measured = item.pMeasured;
     qubitRows.push(
       `<tr><td>${qubitMath(q)}</td><td>${probOneMath()} ${TEXT.adjusted} ${p1[q].toFixed(3)} · ` +
-      `${TEXT.measured} ${measured.toFixed(3)} · fid ${(100 * fidelity[q]).toFixed(2)}%</td></tr>`
+      `${TEXT.measured} ${measured.toFixed(3)} · ${TEXT.detected} ${item.outcome} ` +
+      `(${(100 * item.confidence).toFixed(0)}%, ${item.photons.toFixed(1)} ${TEXT.photons}) · ` +
+      `fid ${(100 * item.fidelity).toFixed(2)}%</td></tr>`
     );
   }
 
@@ -362,13 +394,19 @@ function renderMeasurement(sorted, shots, p1, ones, fidelity, n, step) {
     `<h2>${TEXT.measurementTitle}</h2>` +
     `<div class="measure-meta">` +
     `<div class="measure-stat"><span>${TEXT.step}</span><b>${step} / ${state.data.steps.length}</b></div>` +
-    `<div class="measure-stat"><span>${TEXT.shots}</span><b>${shots}</b></div>` +
+    `<div class="measure-stat"><span>${TEXT.shots}</span><b>${stats.shots}</b></div>` +
+    `<div class="measure-stat"><span>${TEXT.confidence}</span><b>${(100 * stats.meanConfidence).toFixed(0)}%</b></div>` +
     `</div>` +
     `<p class="hint">${TEXT.correction}: ${probCorrectionMath()}.</p>` +
-    `<div>${rows}</div>` +
-    (sorted.length > top.length
-      ? `<p class="hint">${TEXT.more(sorted.length - top.length)}</p>`
+    `<div class="measure-section-title">${TEXT.histogram}</div>` +
+    `<div class="measure-histogram">${rows}</div>` +
+    (stats.histogram.length > top.length
+      ? `<p class="hint">${TEXT.more(stats.histogram.length - top.length)}</p>`
       : "") +
+    `<div class="measure-threshold">` +
+    `<div class="measure-stat"><span>${TEXT.threshold}</span><b>${PHOTON_THRESHOLD}</b></div>` +
+    `<div class="measure-stat"><span>${TEXT.fluorescence}</span><b>${DARK_PHOTONS} / ${BRIGHT_PHOTONS}</b></div>` +
+    `</div>` +
     `<hr /><table>${qubitRows.join("")}</table>`;
 
   document.getElementById("measurePanel").classList.remove("hidden");

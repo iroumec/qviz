@@ -19,15 +19,15 @@ downwards, from the entry to the foundation.
   data           data.js ─────── host.js ──────────────────  settings.js
                    │
   scene          scene.js ── laser.js  phonon.js  trap.js  horizontal.js
-                   │          measurement.js  selection.js  environment.js
+                   │          measurement.js  selection.js  environment.js  phase.js
                    │
-  foundation     state.js   config.js   utils.js   shaders.js   three-addons.js   demo.js
+  foundation     state.js   config.js   utils.js   shaders.js   three-addons.js   demo.js  timing.js
 ```
 
 | Layer | Modules | Responsibility |
 | --- | --- | --- |
-| Foundation | `state`, `config`, `utils`, `shaders`, `three-addons`, `demo` | Constants, shared state, small helpers and loading. They import almost nothing. |
-| Scene | `scene`, `laser`, `phonon`, `trap`, `horizontal`, `measurement`, `selection`, `environment` | Build the three.js objects and update them every frame. |
+| Foundation | `state`, `config`, `utils`, `shaders`, `three-addons`, `demo`, `timing` | Constants, shared state, small helpers, timing helpers and loading. They import almost nothing. |
+| Scene | `scene`, `laser`, `phonon`, `trap`, `horizontal`, `measurement`, `selection`, `environment`, `phase` | Build the three.js objects and update them every frame. |
 | Data | `data`, `host`, `settings` | Load a visualization, talk to Python, and keep the view options. |
 | Interface | `controls`, `panels`, `timeline`, `viewpanel`, `camerapad`, `inspect` | The buttons, panels, the timeline strip and the inspector of the scene. |
 | Entry | `main` | Wires everything at start-up. |
@@ -53,9 +53,11 @@ state hides anywhere else. It is grouped by what it describes.
 | `view` | The view options (palette, what is shown, light, motion), set by `settings.js`. |
 | `data`, `stepIndex` | The loaded visualization and the current position in it. |
 | `playing`, `playTimer`, `pulseMs` | The automatic play and the length of the current laser pulse. |
-| `qubits` | One entry per ion: the animated vector and its target. |
-| `gate` | The two-qubit gate that is running, its two ions and its time window. |
-| `measure`, `intro` | The measurement animation and the start-up pulse. |
+| `timing` | Physical duration, accumulated and idle time, visual pulse window and playback scale. |
+| `optics` | The shutter, AOM indicator and readout beam envelopes shared by the optics cues. |
+| `qubits` | One entry per ion: the animated vector and target, purity, decoherence, crosstalk, idle time, phase and VirtualZ cue windows. |
+| `gate` | The two-qubit gate that is running, its two ions, operation, angle and time window. |
+| `measure`, `intro` | The measurement animation (with samples, photon statistics and confidences) and the start-up pulse. |
 | `hovered` | The ions of the gate under the pointer in the timeline. |
 | `shaders` | The shader sources, loaded once. |
 | `three` | The three.js objects: renderer, scene, camera and the attributes that are updated each frame. |
@@ -80,12 +82,14 @@ JSON text ─► loadData(obj) ─► buildScene(n) ─► updateStep(0)
 2. **`updateStep`** (in `data.js`) runs when the step changes. It does not draw. It
    sets the *targets*: where each Bloch vector must end, which ions are the targets
    of the gate, the colour and length of the laser pulse (`laserPulseFor`), the
-   window of a two-qubit gate and the pair that is entangled. It also refreshes the
-   panels.
+   phase and VirtualZ cue windows, the timing and idle-time readouts, purity and
+   estimated crosstalk, the window of a two-qubit gate and the pair that is
+   entangled. It also refreshes the panels.
 3. **`animate`** (in `scene.js`) runs on every frame. It moves each vector 18 % of
-   the way to its target, writes the result into the instanced attribute of the
-   spheres, writes the intensity of each laser beam, calls the update function of
-   every layer, and renders.
+   the way to its target, writes the result into the instanced attributes of the
+   spheres (state, entanglement, decoherence and crosstalk), writes the intensity
+   of each laser beam, calls the update function of every layer (including the
+   phase cues and the gate-time bar), and renders.
 
 Separating the two means a step is a change of state, and the animation is a
 function of time. Playing, stepping back, jumping on the timeline and loading a
@@ -106,7 +110,7 @@ are embedded in `main.js`).
 
 | Pair | Mesh | What it draws |
 | --- | --- | --- |
-| `bloch.vert` / `bloch.frag` | One `InstancedMesh`, one instance per ion | The Bloch sphere: shell, great circles, axes, the state vector and its tip, the halo of an entangled ion and the clay tint of decoherence. Per-instance attributes: `instancePsi`, `instanceEntangled`, `instanceDecoherence`. |
+| `bloch.vert` / `bloch.frag` | One `InstancedMesh`, one instance per ion | The Bloch sphere: shell, great circles, axes, the state vector and its tip, the halo of an entangled ion, the clay tint of decoherence and the faint warm shell of cross-talk. Per-instance attributes: `instancePsi`, `instanceEntangled`, `instanceDecoherence`, `instanceCrosstalk`. |
 | `laser.vert` / `laser.frag` | One instanced box per ion | A volumetric laser beam, found by ray marching inside the box. `instanceActive` is the intensity of each beam; it is `0` unless the gate of the step fires on that ion. |
 | `lens.vert` / `lens.frag` | The lens of each laser head | Glass with a dark base and chromatic edges. |
 | `bus.vert` / `bus.frag` | A tube between the two targets of an MS or ZZ gate | The phonon bus: two waves of different frequency that travel along the tube. |
@@ -128,10 +132,11 @@ Each file of the *scene* layer builds one group of objects and exposes a
 | Module | Builds |
 | --- | --- |
 | `laser.js` | The laser heads that hang from a rail, the volumetric beams, and the colour and length of the pulse of each gate. |
-| `trap.js` | The surface-electrode trap: substrate, ground strip, RF rails, segmented DC electrodes, ceramic carrier, gold pads and traces, wire bonds, clamping screws and copper mount; lights the electrodes of the target ions. |
-| `phonon.js` | The phonon bus, the jiggle of the ions and the synchronized halo after a two-qubit gate. |
-| `horizontal.js` | The global beam, the guide rail, the fibre collimator with its cable, the mirror and the readout objective, their stands, and the intro pulse. |
-| `measurement.js` | The fluorescence animation: readout beam, flares of the ions in `|1⟩`, photons to the objective and state badges. |
+| `phase.js` | The phase axis, arrow tip and focus spot of GPI/GPI2 and the VirtualZ ring marker. |
+| `trap.js` | The surface-electrode trap: substrate with zone seams, ground strip, RF rails, segmented DC electrodes, ceramic carrier, gold pads and traces, wire bonds, clamping screws and copper mount; animates live electrode bias, target and zone feedback and RF pulses. |
+| `phonon.js` | The phonon bus, the axial normal-mode motion and jiggle of the chain, and the synchronized halo after a two-qubit gate. |
+| `horizontal.js` | The global beam, polarisation markers, guide rail, fibre collimator with AOM/shutter and cable, mirror, readout objective with collection cone, their stands, and the intro pulse. |
+| `measurement.js` | Measurement statistics (`summarizeMeasurement`) and the fluorescence animation: readout beam, weighted flares, photons to the objective and state badges. |
 | `selection.js` | Four arcs around the ions of the gate under the pointer in the timeline. |
 | `environment.js` | The optical table with its threaded holes and isolation legs, the floor, the vacuum chamber cutaway with its ion pump, the wound magnetic-field coils and posts, the fog and the lights. |
 
@@ -143,10 +148,23 @@ through the pointer, the nearest tagged surface, the sphere of every ion tested
 by hand (the shader draws it inside a box), and the card of the stage. A part
 that is hidden, or faded out at that moment, is skipped.
 
-Laser pulses depend on the gate: GPI2 lasts one base pulse (650 ms), GPI two, and
-MS or ZZ three, with the entangling pair in muted sand. A virtual Z fires no laser,
-because it is a change of the reference frame and not a physical operation. The
-automatic play waits for the pulse to end, so a long entangling gate is not cut.
+Laser pulses follow the didactic physical gate durations (`GATE_DURATION_US` in
+`config.js`; `timing.js` maps them to accumulated and idle time): GPI2 is the
+20 µs reference and `LASER_PULSE_MS` (650 ms at 1×), GPI is twice, and MS or ZZ
+is three times for a quarter-turn angle, scaled by `angle` when present, with
+the entangling pair in muted sand. The **Time** selector (`TIME_SCALES`) scales
+the visual pulse, the phase and VirtualZ cues, the gate-time bar and the sound,
+but not the physical duration in the step panel. A virtual Z fires no laser,
+because it is a change of the reference frame and not a physical operation; it
+is shown by a turning ring marker on the target. The automatic play waits for
+the pulse to end, so a long entangling gate is not cut.
+
+Purity, crosstalk, physical idle decoherence, the phase axis and the VirtualZ
+ring are derived in the viewer from the existing JSON fields and from the
+didactic durations. They do not change the JSON contract. The readout model in
+`measurement.js` likewise derives a histogram, mean photons per ion, a fixed
+detection threshold and a confidence from the sampled shots and the per-qubit
+fidelities.
 
 ## The host {.unnumbered}
 

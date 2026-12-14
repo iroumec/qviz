@@ -8,9 +8,14 @@
 // stays visible. An ion pump hangs from a tee port on the back of the chamber.
 // Two copper field coils wound on formers sit above and below the chamber on
 // steel posts. Fog and a neutral ambient light give the volume of the room.
+//
+// Only the pieces that physically run along the chain (the chamber, the chip
+// and the coils) stretch along X as more ions are added. The chamber and coil
+// cross-section, the table depth, the pump and the readout distance stay fixed,
+// because in a real apparatus they do not grow with the number of trapped ions.
 
 import * as THREE from "three";
-import { SPACING, TABLE_TOP, chamberRadius } from "./config.js";
+import { CHAMBER_HALF_Z, SPACING, TABLE_TOP, chamberHalfX } from "./config.js";
 import { markPart } from "./components.js";
 
 const TABLE_COLOR = 0x0b0c0d;
@@ -52,13 +57,75 @@ function alongX(geometry) {
   return geometry;
 }
 
+/** A horizontal ellipse in the XZ plane, for the stretched rings and coils. */
+class HorizontalEllipse extends THREE.Curve {
+  constructor(halfX, halfZ) {
+    super();
+    this.halfX = halfX;
+    this.halfZ = halfZ;
+  }
+
+  getPoint(t, target = new THREE.Vector3()) {
+    const angle = t * Math.PI * 2;
+    return target.set(
+      this.halfX * Math.cos(angle), 0, this.halfZ * Math.sin(angle)
+    );
+  }
+}
+
+/** A point on an ellipse and its outward normal, offset along that normal. */
+function ellipseFrame(halfX, halfZ, angle, offset = 0) {
+  const x = halfX * Math.cos(angle);
+  const z = halfZ * Math.sin(angle);
+  const nx = Math.cos(angle) / halfX;
+  const nz = Math.sin(angle) / halfZ;
+  const length = Math.hypot(nx, nz);
+  const normalAngle = Math.atan2(nz, nx);
+  return {
+    x: x + (nx / length) * offset,
+    z: z + (nz / length) * offset,
+    normalAngle,
+  };
+}
+
+/** Evenly spaced points along an ellipse, measured by arc length. */
+function pointsAlongEllipse(halfX, halfZ, count, shift = 0.5) {
+  const samples = 360;
+  const table = [{ x: 0, z: 0, s: 0 }];
+  let previousX = halfX;
+  let previousZ = 0;
+  let total = 0;
+  for (let i = 1; i <= samples; i++) {
+    const angle = (i / samples) * Math.PI * 2;
+    const x = halfX * Math.cos(angle);
+    const z = halfZ * Math.sin(angle);
+    total += Math.hypot(x - previousX, z - previousZ);
+    table.push({ x, z, s: total });
+    previousX = x;
+    previousZ = z;
+  }
+  const points = [];
+  let index = 0;
+  for (let k = 0; k < count; k++) {
+    const target = ((k + shift) / count) * total;
+    while (index < table.length - 2 && table[index + 1].s < target) index++;
+    const a = table[index];
+    const b = table[index + 1];
+    const t = (target - a.s) / Math.max(1e-9, b.s - a.s);
+    points.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+  }
+  return points;
+}
+
 /** The grid of threaded holes on the breadboard, as two instanced meshes. */
-function createThreadedHoles(group, tableSize) {
-  const step = Math.max(1.2, tableSize / 44);
-  const halfSpan = tableSize / 2 - 0.9;
-  const count = Math.floor((2 * halfSpan) / step);
-  const start = -((count - 1) / 2) * step;
-  const total = count * count;
+function createThreadedHoles(group, halfX, halfZ) {
+  const step = 1.2;
+  const countAt = (half) => Math.max(1, Math.floor((2 * (half - 0.9)) / step));
+  const countX = countAt(halfX);
+  const countZ = countAt(halfZ);
+  const startX = -((countX - 1) / 2) * step;
+  const startZ = -((countZ - 1) / 2) * step;
+  const total = countX * countZ;
 
   const holeGeometry = new THREE.CircleGeometry(0.095, 16);
   holeGeometry.rotateX(-Math.PI / 2);
@@ -79,9 +146,11 @@ function createThreadedHoles(group, tableSize) {
   );
   const dummy = new THREE.Object3D();
   let index = 0;
-  for (let ix = 0; ix < count; ix++) {
-    for (let iz = 0; iz < count; iz++) {
-      dummy.position.set(start + ix * step, TABLE_TOP + 0.004, start + iz * step);
+  for (let ix = 0; ix < countX; ix++) {
+    for (let iz = 0; iz < countZ; iz++) {
+      dummy.position.set(
+        startX + ix * step, TABLE_TOP + 0.004, startZ + iz * step
+      );
       dummy.updateMatrix();
       holes.setMatrixAt(index, dummy.matrix);
       dummy.position.y = TABLE_TOP + 0.005;
@@ -99,9 +168,11 @@ function createThreadedHoles(group, tableSize) {
 }
 
 /** The optical breadboard, its edge trim, legs and the laboratory floor. */
-function createTable(group, tableHalf, tableSize) {
+function createTable(group, halfX, halfZ) {
+  const sizeX = 2 * halfX;
+  const sizeZ = 2 * halfZ;
   const table = new THREE.Mesh(
-    new THREE.BoxGeometry(tableSize, TABLE_HEIGHT, tableSize),
+    new THREE.BoxGeometry(sizeX, TABLE_HEIGHT, sizeZ),
     new THREE.MeshStandardMaterial({
       color: TABLE_COLOR, roughness: 0.55, metalness: 0.55,
     })
@@ -118,20 +189,20 @@ function createTable(group, tableHalf, tableSize) {
   });
   for (const side of [-1, 1]) {
     const edgeX = new THREE.Mesh(
-      new THREE.BoxGeometry(tableSize, trimHeight, trimThickness), trimMaterial
+      new THREE.BoxGeometry(sizeX, trimHeight, trimThickness), trimMaterial
     );
     edgeX.position.set(
-      0, TABLE_TOP - trimHeight / 2 + 0.01, side * (tableHalf - trimThickness / 2)
+      0, TABLE_TOP - trimHeight / 2 + 0.01, side * (halfZ - trimThickness / 2)
     );
     group.add(edgeX);
     markPart(edgeX, "table");
 
     const edgeZ = new THREE.Mesh(
-      new THREE.BoxGeometry(trimThickness, trimHeight, tableSize - 2 * trimThickness),
+      new THREE.BoxGeometry(trimThickness, trimHeight, sizeZ - 2 * trimThickness),
       trimMaterial
     );
     edgeZ.position.set(
-      side * (tableHalf - trimThickness / 2),
+      side * (halfX - trimThickness / 2),
       TABLE_TOP - trimHeight / 2 + 0.01,
       0
     );
@@ -139,12 +210,13 @@ function createTable(group, tableHalf, tableSize) {
     markPart(edgeZ, "table");
   }
 
-  createThreadedHoles(group, tableSize);
+  createThreadedHoles(group, halfX, halfZ);
 
   // Four vibration-isolation legs under the corners, with a floor below.
   const tableBottom = TABLE_TOP - TABLE_HEIGHT;
-  const inset = Math.min(1.5, tableHalf * 0.12);
-  const corner = tableHalf - inset;
+  const inset = Math.min(1.5, Math.min(halfX, halfZ) * 0.12);
+  const cornerX = halfX - inset;
+  const cornerZ = halfZ - inset;
   const legMaterial = new THREE.MeshStandardMaterial({
     color: 0x191b1f, metalness: 0.55, roughness: 0.5,
   });
@@ -159,8 +231,8 @@ function createTable(group, tableHalf, tableSize) {
   const bodyGeometry = new THREE.CylinderGeometry(0.28, 0.32, bodyHeight, 18);
   const sleeveGeometry = new THREE.CylinderGeometry(0.37, 0.37, 0.42, 18);
   const footGeometry = new THREE.CylinderGeometry(0.44, 0.48, 0.12, 18);
-  for (const x of [-corner, corner]) {
-    for (const z of [-corner, corner]) {
+  for (const x of [-cornerX, cornerX]) {
+    for (const z of [-cornerZ, cornerZ]) {
       const plate = new THREE.Mesh(plateGeometry, sleeveMaterial);
       plate.position.set(x, tableBottom - 0.045, z);
       group.add(plate);
@@ -183,8 +255,9 @@ function createTable(group, tableHalf, tableSize) {
     }
   }
 
+  const floorSize = Math.max(140, Math.max(sizeX, sizeZ) + 50);
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(Math.max(140, tableSize + 50), Math.max(140, tableSize + 50)),
+    new THREE.PlaneGeometry(floorSize, floorSize),
     new THREE.MeshStandardMaterial({ color: FLOOR_COLOR, roughness: 0.92, metalness: 0.05 })
   );
   floor.rotation.x = -Math.PI / 2;
@@ -198,10 +271,11 @@ function createTable(group, tableHalf, tableSize) {
  * vertical branch, the finned pump body, the ceramic high-voltage feedthrough
  * and its cable down to the table.
  */
-function createIonPump(radius, angle, materials) {
+function createIonPump(halfX, halfZ, angle, materials) {
   const group = new THREE.Group();
-  group.position.set(radius * Math.cos(angle), 0, radius * Math.sin(angle));
-  group.rotation.y = -angle;
+  const frame = ellipseFrame(halfX, halfZ, angle, 0);
+  group.position.set(frame.x, 0, frame.z);
+  group.rotation.y = -frame.normalAngle;
 
   const add = (geometry, material, x, y = 0, z = 0) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -272,7 +346,7 @@ function createIonPump(radius, angle, materials) {
 }
 
 /** Build the chamber cutaway: flange ring, bolts, viewport ports and supports. */
-function createChamber(radius) {
+function createChamber(halfX, halfZ) {
   const group = new THREE.Group();
 
   const steel = new THREE.MeshStandardMaterial({
@@ -303,31 +377,32 @@ function createChamber(radius) {
     transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide,
   });
 
-  // The octagonal CF flange ring of the cutaway chamber.
-  const ringGeometry = new THREE.TorusGeometry(radius, CHAMBER_TUBE, 6, 8);
-  ringGeometry.rotateX(Math.PI / 2);
+  // The octagonal CF flange ring of the cutaway chamber, stretched along X.
+  const ringGeometry = new THREE.TubeGeometry(
+    new HorizontalEllipse(halfX, halfZ), 8, CHAMBER_TUBE, 6, true
+  );
   const ring = new THREE.Mesh(ringGeometry, steel);
   group.add(ring);
 
   // A thin copper gasket seam on the inner face of the flange.
-  const sealGeometry = new THREE.TorusGeometry(radius - CHAMBER_TUBE * 0.72, 0.035, 8, 8);
-  sealGeometry.rotateX(Math.PI / 2);
+  const sealGeometry = new THREE.TubeGeometry(
+    new HorizontalEllipse(
+      halfX - CHAMBER_TUBE * 0.72, halfZ - CHAMBER_TUBE * 0.72
+    ),
+    8, 0.035, 8, true
+  );
   const seal = new THREE.Mesh(sealGeometry, gasket);
   group.add(seal);
 
-  // Bolt heads with washers on the top face of the flange.
+  // Bolt heads with washers on the top face of the flange, spaced by arc length.
   const washerGeometry = new THREE.CylinderGeometry(0.115, 0.115, 0.022, 12);
   const boltGeometry = new THREE.CylinderGeometry(0.082, 0.082, 0.11, 6);
-  const boltCount = 16;
-  for (let i = 0; i < boltCount; i++) {
-    const angle = ((i + 0.5) / boltCount) * Math.PI * 2;
-    const x = radius * Math.cos(angle);
-    const z = radius * Math.sin(angle);
+  for (const point of pointsAlongEllipse(halfX, halfZ, 16)) {
     const washer = new THREE.Mesh(washerGeometry, steel);
-    washer.position.set(x, CHAMBER_TUBE + 0.01, z);
+    washer.position.set(point.x, CHAMBER_TUBE + 0.01, point.z);
     group.add(washer);
     const bolt = new THREE.Mesh(boltGeometry, darkSteel);
-    bolt.position.set(x, CHAMBER_TUBE + 0.076, z);
+    bolt.position.set(point.x, CHAMBER_TUBE + 0.076, point.z);
     group.add(bolt);
   }
 
@@ -364,12 +439,12 @@ function createChamber(radius) {
       bolt.position.set(0.87, Math.cos(a) * 0.47, Math.sin(a) * 0.47);
       port.add(bolt);
     }
-    port.position.set(radius * Math.cos(angle), 0, radius * Math.sin(angle));
+    port.position.set(halfX * Math.cos(angle), 0, halfZ * Math.sin(angle));
     port.rotation.y = -angle;
     group.add(port);
   }
 
-  group.add(createIonPump(radius, PUMP_ANGLE, {
+  group.add(createIonPump(halfX, halfZ, PUMP_ANGLE, {
     steel, darkSteel, former, ceramic, cable,
   }));
 
@@ -380,8 +455,8 @@ function createChamber(radius) {
   const collarGeometry = new THREE.TorusGeometry(0.155, 0.03, 8, 16);
   const supportBoltGeometry = new THREE.CylinderGeometry(0.05, 0.05, 0.05, 6);
   for (const angle of PORT_ANGLES) {
-    const x = radius * Math.cos(angle);
-    const z = radius * Math.sin(angle);
+    const x = halfX * Math.cos(angle);
+    const z = halfZ * Math.sin(angle);
     const post = new THREE.Mesh(supportGeometry, darkSteel);
     post.position.set(x, (TABLE_TOP - CHAMBER_TUBE) / 2, z);
     group.add(post);
@@ -406,19 +481,22 @@ function createChamber(radius) {
 export function createEnvironment(n) {
   const group = new THREE.Group();
   const half = ((n - 1) * SPACING) / 2;
-  const radius = chamberRadius(n);
-  const coilRadius = Math.max(6.8, half + 5.0);
-  const tableHalf = Math.max(coilRadius, radius) + 4;
-  const tableSize = 2 * tableHalf;
+  const chamberX = chamberHalfX(n);
+  const chamberZ = CHAMBER_HALF_Z;
+  const coilX = Math.max(6.8, half + 5.0);
+  const coilZ = 6.8;
+  const tableHalfX = Math.max(coilX, chamberX) + 4;
+  const tableHalfZ = Math.max(coilZ, chamberZ) + 4;
 
-  createTable(group, tableHalf, tableSize);
+  createTable(group, tableHalfX, tableHalfZ);
 
-  const chamber = createChamber(radius);
+  const chamber = createChamber(chamberX, chamberZ);
   markPart(chamber, "viewport");
   group.add(chamber);
 
   // The two copper field coils: a tight winding pack on a dark former, with
-  // bobbin flanges on both faces and a steel bracket to the post.
+  // bobbin flanges on both faces and a steel bracket to the post. The windings
+  // stretch along X with the chain while the Z half-width stays fixed.
   const copper = new THREE.MeshStandardMaterial({
     color: COPPER_COLOR, metalness: 0.85, roughness: 0.32,
   });
@@ -428,10 +506,12 @@ export function createEnvironment(n) {
   const steel = new THREE.MeshStandardMaterial({
     color: STEEL_COLOR, metalness: 0.9, roughness: 0.3,
   });
-  const turnGeometry = new THREE.TorusGeometry(coilRadius, COIL_TUBE, 8, 80);
-  turnGeometry.rotateX(Math.PI / 2);
-  const flangeGeometry = new THREE.TorusGeometry(coilRadius, 0.075, 8, 80);
-  flangeGeometry.rotateX(Math.PI / 2);
+  const turnGeometry = new THREE.TubeGeometry(
+    new HorizontalEllipse(coilX, coilZ), 80, COIL_TUBE, 8, true
+  );
+  const flangeGeometry = new THREE.TubeGeometry(
+    new HorizontalEllipse(coilX, coilZ), 80, 0.075, 8, true
+  );
   const packHeight = (COIL_TURNS - 1) * COIL_TURN_STEP;
   const dummy = new THREE.Object3D();
   for (const y of [COIL_TOP_Y, COIL_BOTTOM_Y]) {
@@ -471,10 +551,10 @@ export function createEnvironment(n) {
   const postCapGeometry = new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12);
   const bracketGeometry = new THREE.BoxGeometry(0.42, 0.14, 0.16);
   const bracketBoltGeometry = new THREE.CylinderGeometry(0.045, 0.045, 0.06, 6);
-  const postRadius = coilRadius + 0.34;
   for (const angle of COIL_POST_ANGLES) {
-    const x = postRadius * Math.cos(angle);
-    const z = postRadius * Math.sin(angle);
+    const postFrame = ellipseFrame(coilX, coilZ, angle, 0.34);
+    const x = postFrame.x;
+    const z = postFrame.z;
     const post = new THREE.Mesh(postGeometry, postMaterial);
     post.position.set(x, (postBottom + postTop) / 2, z);
     group.add(post);
@@ -490,23 +570,22 @@ export function createEnvironment(n) {
     group.add(cap);
     markPart(cap, "post");
 
+    const bracketFrame = ellipseFrame(coilX, coilZ, angle, 0.16);
+    const boltFrame = ellipseFrame(coilX, coilZ, angle, 0.23);
     for (const y of [COIL_TOP_Y, COIL_BOTTOM_Y]) {
       const bracket = new THREE.Mesh(bracketGeometry, postMaterial);
-      const r = coilRadius + 0.16;
-      bracket.position.set(r * Math.cos(angle), y, r * Math.sin(angle));
-      bracket.rotation.y = -angle;
+      bracket.position.set(bracketFrame.x, y, bracketFrame.z);
+      bracket.rotation.y = -bracketFrame.normalAngle;
       group.add(bracket);
       markPart(bracket, "post");
 
-      const boltGeometry = bracketBoltGeometry;
       for (const side of [-1, 1]) {
-        const bolt = new THREE.Mesh(boltGeometry, steel);
-        const rr = coilRadius + 0.23;
+        const bolt = new THREE.Mesh(bracketBoltGeometry, steel);
         const tangent = 0.055 * side;
         bolt.position.set(
-          rr * Math.cos(angle) - tangent * Math.sin(angle),
+          boltFrame.x - tangent * Math.sin(bracketFrame.normalAngle),
           y + 0.085,
-          rr * Math.sin(angle) + tangent * Math.cos(angle)
+          boltFrame.z + tangent * Math.cos(bracketFrame.normalAngle)
         );
         group.add(bolt);
         markPart(bolt, "post");

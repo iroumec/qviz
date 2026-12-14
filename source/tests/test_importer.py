@@ -43,6 +43,15 @@ def test_openqasm3_without_its_package_says_what_to_install(monkeypatch):
         load_circuit(_HEAD3 + "qubit[1] q; h q[0];")
 
 
+def test_a_generic_parser_failure_says_how_to_fix_it(monkeypatch):
+    def failed(_text):
+        raise ValueError("parse failed")
+
+    monkeypatch.setattr(qasm3, "loads", failed)
+    with pytest.raises(CircuitParseError, match="syntax error"):
+        load_circuit(_HEAD3 + "qubit q; h q")
+
+
 def test_comments_before_the_header_are_ignored():
     qc = load_circuit("// my circuit\n/* two\nlines */\n" + _HEAD3 + "qubit q; x q;")
     assert qc.num_qubits == 1

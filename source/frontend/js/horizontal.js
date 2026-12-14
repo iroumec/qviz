@@ -13,9 +13,11 @@ import { state } from "./state.js";
 import { markPart } from "./components.js";
 import { pulseIntensity } from "./laser.js";
 import {
+  COLLECTION_CONE_OPACITY,
   GLOBAL_BEAM_OPACITY,
   GLOBAL_BEAM_RADIUS,
   INTRO_MS,
+  POLARIZATION_MARKERS,
   RAIL_EXTRA,
   RAIL_RADIUS,
   SPACING,
@@ -23,7 +25,8 @@ import {
   WAVE_RING_COUNT,
   WAVE_RING_RADIUS,
   WAVE_RING_TUBE,
-  opticsDistance,
+  READOUT_DISTANCE,
+  beamDistance,
 } from "./config.js";
 
 const BEAM_COLOR = 0xdedbd3;
@@ -147,6 +150,56 @@ function createBeamLauncher() {
   );
   group.add(cable);
 
+  // A compact acousto-optic modulator / shutter module sits on the collimator:
+  // a dark housing with a steel lid and a small indicator that lights while
+  // the beam is gated on. A thin shutter blade in front of the aperture lifts
+  // out of the beam path when the pulse fires.
+  const aom = add(new THREE.BoxGeometry(0.52, 0.3, 0.44), materials.black, -0.18);
+  aom.position.y = 0.52;
+  add(new THREE.BoxGeometry(0.46, 0.04, 0.38), materials.graphite, -0.18).position.y = 0.69;
+  const indicatorMaterial = new THREE.MeshStandardMaterial({
+    color: 0x3a352d, metalness: 0.35, roughness: 0.4,
+    emissive: 0xe8e5de, emissiveIntensity: 0,
+  });
+  const indicator = add(new THREE.SphereGeometry(0.055, 12, 8), indicatorMaterial, -0.18);
+  indicator.position.y = 0.74;
+  const shutter = add(new THREE.BoxGeometry(0.028, 0.44, 0.44), materials.graphite, 0.46);
+  shutter.position.y = 0;
+
+  return { group, indicator: indicatorMaterial, shutter };
+}
+
+/**
+ * A row of small double-headed arrows along the chain that marks the vertical
+ * quantisation axis and the linear polarisation of the Raman light. They are a
+ * schematic overlay, faint enough not to compete with the ions.
+ */
+function createPolarizationMarkers(chainWidth) {
+  const group = new THREE.Group();
+  const material = new THREE.MeshBasicMaterial({
+    color: 0xb8b3a8, transparent: true, opacity: 0.18,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const span = Math.max(chainWidth + SPACING, 4.0);
+  const shaftGeometry = new THREE.CylinderGeometry(0.012, 0.012, 0.34, 5);
+  const tipGeometry = new THREE.ConeGeometry(0.045, 0.1, 6);
+  for (let i = 0; i < POLARIZATION_MARKERS; i++) {
+    const x = POLARIZATION_MARKERS > 1
+      ? -span / 2 + (i / (POLARIZATION_MARKERS - 1)) * span
+      : 0;
+    const marker = new THREE.Group();
+    const shaft = new THREE.Mesh(shaftGeometry, material);
+    const top = new THREE.Mesh(tipGeometry, material);
+    top.position.y = 0.22;
+    const bottom = new THREE.Mesh(tipGeometry, material);
+    bottom.position.y = -0.22;
+    bottom.rotation.z = Math.PI;
+    marker.add(shaft, top, bottom);
+    marker.position.set(x, 0, 1.15);
+    markPart(marker, "raman");
+    group.add(marker);
+  }
+  group.userData.material = material;
   return group;
 }
 
@@ -342,7 +395,7 @@ function createMirror() {
 export function createHorizontalLayer(n) {
   const group = new THREE.Group();
   const chainWidth = (n - 1) * SPACING;
-  const distance = opticsDistance(n);
+  const distance = beamDistance(n);
 
   // The global Raman beam: a cylinder that runs along the chain, through every
   // ion, from the fiber collimator to the retro-reflecting mirror. Invisible
@@ -403,7 +456,8 @@ export function createHorizontalLayer(n) {
   // The beam launcher and the retro-reflecting mirror at the two ends of the
   // chain, and the readout objective perpendicular to the chain (on -Z, so it
   // sees every ion side by side).
-  const launcher = createBeamLauncher();
+  const launcherParts = createBeamLauncher();
+  const launcher = launcherParts.group;
   launcher.position.set(-distance, 0, 0);
   group.add(launcher);
   markPart(launcher, "beamLauncher");
@@ -412,17 +466,39 @@ export function createHorizontalLayer(n) {
   group.add(mirror);
   markPart(mirror, "mirror");
   const lens = createReadoutLens();
-  lens.position.set(0, 0, -distance);
+  lens.position.set(0, 0, -READOUT_DISTANCE);
   lens.rotation.y = -Math.PI / 2;
   group.add(lens);
   markPart(lens, "readoutLens");
+
+  // The faint collection cone of the objective: a frustum from the front
+  // element to the whole chain, visible only while the readout beam runs.
+  const coneLength = READOUT_DISTANCE - 0.7;
+  const coneGeometry = new THREE.CylinderGeometry(
+    Math.max(1.6, chainWidth / 2 + 1.2), 0.88, coneLength, 36, 1, true
+  );
+  coneGeometry.rotateX(Math.PI / 2);
+  const collection = new THREE.Mesh(
+    coneGeometry,
+    new THREE.MeshBasicMaterial({
+      color: 0xe8e5de, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    })
+  );
+  collection.position.set(0, 0, -coneLength / 2);
+  group.add(collection);
+  markPart(collection, "readoutLens");
+
+  // Polarisation / quantisation-axis markers along the chain.
+  const polarization = createPolarizationMarkers(chainWidth);
+  group.add(polarization);
 
   // The optics rest on stands down to the optical table, each clamped below
   // the body of its optic.
   for (const [x, z, topY] of [
     [-distance, 0, -0.82],
     [distance, 0, -1.105],
-    [0, -distance, -1.25],
+    [0, -READOUT_DISTANCE, -1.25],
   ]) {
     const stand = createOpticStand(topY);
     stand.position.set(x, 0, z);
@@ -430,7 +506,13 @@ export function createHorizontalLayer(n) {
     markPart(stand, "stand");
   }
 
-  state.three.horizontal = { beam, rail, waves };
+  state.three.horizontal = {
+    beam, rail, waves, collection,
+    launcherShutter: launcherParts.shutter,
+    launcherIndicator: launcherParts.indicator,
+    polarizationMaterial: polarization.userData.material,
+    shutterOpen: 0,
+  };
   return group;
 }
 
@@ -460,6 +542,37 @@ export function updateHorizontal(time) {
       wanted = intensity * GLOBAL_BEAM_OPACITY * state.view.sheetGain;
     }
     layer.beam.material.opacity += (wanted - layer.beam.material.opacity) * 0.2;
+  }
+
+  // The shutter blade, its indicator and the collection cone follow the beam.
+  const beamLevel = Math.min(
+    1,
+    layer.beam.material.opacity /
+      Math.max(0.001, GLOBAL_BEAM_OPACITY * (state.view.sheetGain || 1))
+  );
+  const wantOpen = beamLevel > 0.02 ? Math.min(1, beamLevel * 1.4) : 0;
+  layer.shutterOpen += (wantOpen - layer.shutterOpen) * 0.25;
+  if (layer.launcherShutter) {
+    layer.launcherShutter.position.y = 0.62 * layer.shutterOpen;
+  }
+  if (layer.launcherIndicator) {
+    layer.launcherIndicator.emissiveIntensity = 0.04 + 2.4 * layer.shutterOpen;
+  }
+  state.optics.shutter = layer.shutterOpen;
+  state.optics.indicator = layer.shutterOpen;
+
+  const reading = Boolean(state.measure && state.measure.active);
+  const coneTarget = reading
+    ? COLLECTION_CONE_OPACITY * (state.optics.beam || 0)
+    : 0;
+  layer.collection.material.opacity +=
+    (coneTarget - layer.collection.material.opacity) * 0.18;
+  layer.collection.visible = layer.collection.material.opacity > 0.001;
+  if (layer.polarizationMaterial) {
+    const shimmer = state.view.reducedMotion
+      ? 0
+      : 0.03 * Math.sin(time * 0.001);
+    layer.polarizationMaterial.opacity = 0.16 + shimmer;
   }
 
   // The guide rail and the wave rings belong to a two-qubit gate.

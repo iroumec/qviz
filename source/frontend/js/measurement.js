@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { state } from "./state.js";
 import { ket } from "./utils.js";
-import { INTRO_MS, SPACING, opticsDistance } from "./config.js";
+import { INTRO_MS, READOUT_DISTANCE, SPACING } from "./config.js";
 
 const READOUT_COLOR = 0xe8e5de;
 const GATE_BEAM_COLOR = 0xd9d6cf;
@@ -19,6 +19,14 @@ const ZERO_COLOR = "#77787b";
 const FLARE_SCALE = 3.4;
 const BADGE_Y = 1.9;
 const MAX_PARTICLES = 240;
+
+// Didactic fluorescence model for the detection threshold. A bright (|1>) ion
+// scatters about BRIGHT_PHOTONS photons per readout window and a dark (|0>) ion
+// about DARK_PHOTONS; a threshold of PHOTON_THRESHOLD separates the two. The
+// numbers make the threshold visible in the panel; they are not a calibration.
+export const BRIGHT_PHOTONS = 48;
+export const DARK_PHOTONS = 2;
+export const PHOTON_THRESHOLD = 25;
 
 // The four phases, in milliseconds.
 const BEAM_UP = 200;
@@ -63,6 +71,69 @@ function textTexture(text, color) {
 /** A ramp from 0 to 1 between a and b. */
 function ramp(t, a, b) {
   return Math.max(0, Math.min(1, (t - a) / (b - a)));
+}
+
+/**
+ * Turn the sampled shot table (`[[bitstring, count], ...]`) into statistics for
+ * the panel and the 3D animation.
+ *
+ * The result keeps every outcome as a histogram bin, the measured p(|1>) of
+ * every ion, a mean fluorescence photon count derived from it, the detection
+ * threshold and the binary outcome that crosses it, and a confidence in [0, 1]
+ * that measures how far the mean is from the threshold. `fidelities` are the
+ * per-qubit readout fidelities as fractions (0-1).
+ */
+export function summarizeMeasurement(sorted, shots, fidelities) {
+  const n = Array.isArray(fidelities) && fidelities.length
+    ? fidelities.length
+    : sorted.length ? sorted[0][0].length : 0;
+  const ones = new Array(n).fill(0);
+  let total = 0;
+  for (const [bits, count] of sorted) {
+    total += count;
+    for (let q = 0; q < n; q++) {
+      if (bits[n - 1 - q] === "1") ones[q] += count;
+    }
+  }
+  const denominator = Math.max(1, total || shots || 1);
+  const pMeasured = ones.map((count) => count / denominator);
+  const detection = [];
+  for (let q = 0; q < n; q++) {
+    const p = pMeasured[q];
+    const photons = DARK_PHOTONS + (BRIGHT_PHOTONS - DARK_PHOTONS) * p;
+    const outcome = photons >= PHOTON_THRESHOLD ? 1 : 0;
+    const halfRange = (BRIGHT_PHOTONS - DARK_PHOTONS) / 2;
+    const confidence = Math.max(0, Math.min(1, Math.abs(photons - PHOTON_THRESHOLD) / halfRange));
+    const fidelity = Array.isArray(fidelities) && fidelities[q] !== undefined
+      ? fidelities[q] : 1;
+    detection.push({
+      ones: ones[q], pMeasured: p, photons, threshold: PHOTON_THRESHOLD,
+      outcome, confidence, fidelity,
+    });
+  }
+  const histogram = sorted.map(([bits, count]) => ({
+    bits, count, probability: count / denominator,
+  }));
+  const percentile = (prob) => {
+    let running = 0;
+    for (const bin of histogram) {
+      running += bin.probability;
+      if (running >= prob - 1e-12) return bin.bits;
+    }
+    return histogram.length ? histogram[0].bits : "0".repeat(n);
+  };
+  const outcome = detection.map((item) => item.outcome);
+  const meanConfidence = detection.length
+    ? detection.reduce((sum, item) => sum + item.confidence, 0) / detection.length
+    : 0;
+  return {
+    n, shots: denominator, ones, pMeasured, detection, histogram,
+    outcome, meanConfidence,
+    // Median / 95 % representative bitstrings are useful summaries of a sampled
+    // distribution when no single outcome dominates.
+    medianBits: percentile(0.5),
+    highBits: percentile(0.95),
+  };
 }
 
 /** Build the flares, the photon stream and the badges, one set for the chain. */
@@ -118,21 +189,44 @@ export function createMeasurement(n) {
  * The photons are spread over the ions that are in |1>, and each is given a
  * phase and a small offset so the stream converges on the readout objective.
  */
-export function startMeasurement(outcome) {
+export function startMeasurement(outcome, stats = null) {
   const data = state.three.measure;
   if (!data) return;
-  state.measure = { active: true, start: performance.now(), outcome, showBadges: true };
+  const detection = stats && stats.detection ? stats.detection : null;
+  state.measure = {
+    active: true, start: performance.now(), outcome, showBadges: true,
+    detection: detection ? detection.map((item) => item.confidence) : outcome.map(() => 1),
+    stats,
+  };
 
-  const ones = [];
-  for (let i = 0; i < outcome.length; i++) if (outcome[i]) ones.push(i);
+  // Distribute the photons over the ions with a weight equal to the measured
+  // fluorescence rate (the sampled p(|1>) when it is available), so a partially
+  // bright ion emits fewer photons than a fully bright one.
+  const weights = [];
+  for (let i = 0; i < outcome.length; i++) {
+    const weight = detection ? detection[i].pMeasured : (outcome[i] ? 1 : 0);
+    if (weight > 0.001) weights.push({ ion: i, weight });
+  }
+  const totalWeight = weights.reduce((sum, item) => sum + item.weight, 0);
   data.assign = [];
   for (let p = 0; p < MAX_PARTICLES; p++) {
-    if (ones.length === 0) {
+    if (weights.length === 0 || totalWeight <= 0) {
       data.assign.push(null);
       continue;
     }
+    // Deterministic weighted round-robin, so the particle stream is stable and
+    // matches the sampled distribution without flicker.
+    let cursor = ((p + 0.5) / MAX_PARTICLES) * totalWeight;
+    let chosen = weights[weights.length - 1].ion;
+    for (const item of weights) {
+      cursor -= item.weight;
+      if (cursor <= 0) {
+        chosen = item.ion;
+        break;
+      }
+    }
     data.assign.push({
-      ion: ones[p % ones.length],
+      ion: chosen,
       phase: Math.random(),
       offsetY: (Math.random() - 0.5) * 1.6,
       offsetX: (Math.random() - 0.5) * 1.6,
@@ -147,7 +241,10 @@ export function startMeasurement(outcome) {
 
 /** Hide the measurement animation and the badges (a step change). */
 export function clearMeasurement() {
-  state.measure = { active: false, start: 0, outcome: [], showBadges: false };
+  state.measure = {
+    active: false, start: 0, outcome: [], detection: [], showBadges: false, stats: null,
+  };
+  state.optics.beam = 0;
 }
 
 /** Advance the animation. Called from the render loop. */
@@ -170,21 +267,31 @@ export function updateMeasurement(time) {
   }
 
   // Phase 1 and 4: the readout beam floods, then fades. The measurement drives
-  // the global beam of the horizontal layer while it runs.
-  const beam = ramp(t, 0, BEAM_UP) * (1 - ramp(t, FADE_START, FADE_END));
+  // the global beam of the horizontal layer while it runs, and exposes its
+  // envelope so the shutter and the collection cone follow it.
+  const beam = measure.active
+    ? ramp(t, 0, BEAM_UP) * (1 - ramp(t, FADE_START, FADE_END))
+    : 0;
+  state.optics.beam = beam;
   const layer = state.three.horizontal;
   if (layer) {
     layer.beam.material.opacity = 0.8 * beam * state.view.sheetGain;
     layer.beam.material.color.setHex(beam > 0 ? READOUT_COLOR : GATE_BEAM_COLOR);
   }
 
-  // Phase 2: the |1> ions glow, the |0> ions stay dark.
+  // Phase 2: the ions glow in proportion to their measured fluorescence (the
+  // sampled p(|1>) when available), with a small flicker; a |0> ion with a
+  // significant dark/bright overlap still shows a faint flare.
   const glow = ramp(t, BEAM_UP, GLOW_UP) * (1 - ramp(t, FADE_START, FADE_END));
+  const stats = measure.stats;
   for (let i = 0; i < data.flares.length; i++) {
+    const detection = stats && stats.detection ? stats.detection[i] : null;
     const one = measure.outcome[i];
     const flicker = 0.85 + 0.15 * Math.sin(time * 0.02 + i);
+    const fraction = detection ? detection.pMeasured : (one ? 1 : 0);
+    const intensity = one ? (0.35 + 0.65 * fraction) : (0.4 * fraction);
     data.flares[i].material.color.setHex(READOUT_COLOR);
-    data.flares[i].material.opacity = one ? glow * flicker : 0;
+    data.flares[i].material.opacity = glow * flicker * intensity;
   }
 
   // Phase 3: photons stream from the |1> ions to the readout objective.
@@ -193,8 +300,7 @@ export function updateMeasurement(time) {
   if (stream <= 0) {
     data.particles.material.opacity = 0;
   } else {
-    const count = state.qubits.length;
-    const lensZ = -(opticsDistance(count) - 0.7);
+    const lensZ = -(READOUT_DISTANCE - 0.7);
     for (let p = 0; p < MAX_PARTICLES; p++) {
       const a = data.assign[p];
       if (!a) {

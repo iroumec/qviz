@@ -15,6 +15,15 @@ export const state = {
   // automatic play waits for it, so a long pulse is not cut.
   pulseMs: 0,
 
+  // Physical timing of the current step: duration in microseconds, accumulated
+  // physical time, elapsed visual progress and the playback speed factor.
+  timing: {
+    durationUs: 0, cumulativeUs: 0, idleUs: [], scale: 1, start: 0, active: false, visualMs: 0,
+  },
+
+  // Colours and timing of the optical cues (collection cone, shutter, AOM).
+  optics: { shutter: 0, indicator: 0, beam: 0 },
+
   // The automatic play of the steps.
   playing: false,
   playTimer: null,
@@ -31,8 +40,11 @@ export const state = {
   gate: { targets: [], start: 0, end: 0 },
 
   // The measurement animation: whether it runs, when it started, the outcome
-  // (0 or 1 per ion) and whether the state badges are shown.
-  measure: { active: false, start: 0, outcome: [], showBadges: false },
+  // (0 or 1 per ion), the detection confidences and whether the state badges
+  // are shown.
+  measure: {
+    active: false, start: 0, outcome: [], detection: [], showBadges: false, stats: null,
+  },
 
   // The start-of-simulation intro: the global beam emitted once to prepare the
   // ions. `active` is true while the pulse runs and `start` is its timestamp.
@@ -62,7 +74,11 @@ export const state = {
     lights: [],
     ionLights: [],
     decoherenceAttribute: null,
+    crosstalkAttribute: null,
+    phaseCues: [],
     trapGlow: [],
+    trapPads: [],
+    trapRails: [],
     horizontal: null,
     measure: null,
     selection: [],

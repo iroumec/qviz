@@ -84,7 +84,9 @@ def _explain(error: Exception) -> str:
             f"{message}: a qubit or bit index is outside its register; "
             "check the sizes in the declarations"
         )
-    return message or "syntax error; check that every statement ends with ';'"
+    if not message or "parse failed" in message.lower():
+        return "syntax error; check that every statement ends with ';'"
+    return message
 
 
 def load_circuit(text: str) -> QuantumCircuit:

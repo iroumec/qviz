@@ -1,7 +1,18 @@
 // Load a visualization and move through its steps. A visualization is a JSON
 // file that follows the contract of spec.md §6.
 
-import { DECOHERENCE_IDLE_STEPS, ENTANGLED_R, HOST, MOTION_MS, MANIFEST_URL, OUT_URL } from "./config.js";
+import {
+  CROSSTALK_RANGE,
+  CROSSTALK_STRENGTH,
+  DECOHERENCE_IDLE_STEPS,
+  DECOHERENCE_IDLE_US,
+  ENTANGLED_R,
+  HOST,
+  MOTION_MS,
+  MANIFEST_URL,
+  OUT_URL,
+  VIRTUAL_Z_MS,
+} from "./config.js";
 import { laserColorFor, laserPulseFor } from "./laser.js";
 import { startIntro } from "./horizontal.js";
 import { gateRotation, makeMotion, wrapAngle } from "./motion.js";
@@ -10,6 +21,7 @@ import { compileQasm } from "./host.js";
 import { DEMO } from "./demo.js";
 import { defaultFile, isCircuitFile, isVisualization, manifestEntries } from "./files.js";
 import { state } from "./state.js";
+import { cumulativeUs, idleUsThroughStep, stepDurationUs } from "./timing.js";
 import { clearErrorCard, reportError, setError, setStatus, t } from "./utils.js";
 import { buildScene, updatePerf } from "./scene.js";
 import { clearPart } from "./inspect.js";
@@ -168,6 +180,25 @@ function zTurn(q, index) {
   return wrapAngle(now - before);
 }
 
+/** A small crosstalk estimate for an ion that is not targeted by the step. */
+function crosstalkFor(step, q) {
+  if (!step || step.operation === "virtual_z" || !step.targets.length) return 0;
+  if (step.targets.includes(q)) return 0;
+  let amount = 0;
+  for (const target of step.targets) {
+    amount = Math.max(
+      amount,
+      CROSSTALK_STRENGTH * Math.exp(-Math.abs(q - target) / CROSSTALK_RANGE)
+    );
+  }
+  if (step.targets.length === 2) {
+    const low = Math.min(...step.targets);
+    const high = Math.max(...step.targets);
+    if (q > low && q < high) amount = Math.max(amount, CROSSTALK_STRENGTH * 0.45);
+  }
+  return amount;
+}
+
 /**
  * How the vector of qubit ``q`` travels when the viewer goes from step ``from``
  * to step ``to``. Moving one step with a single-qubit gate turns the vector about
@@ -216,10 +247,26 @@ export function updateStep(index, instant = false) {
 
   // A native gate fires the laser on its target ions for a pulse whose colour
   // and length depend on the gate (see `laserPulseFor` in laser.js); the
-  // animation turns it off at rest (see `laserIntensity` in scene.js).
-  const pulse = step ? laserPulseFor(step.operation, state.data.backend) : null;
+  // animation turns it off at rest (see `laserIntensity` in scene.js). The
+  // playback speed scales the animation, not the physical duration.
+  const scale = state.timing.scale || 1;
+  const pulse = step
+    ? laserPulseFor(step.operation, state.data.backend, step.angle, scale)
+    : null;
   const now = performance.now();
   state.pulseMs = pulse ? pulse.ms : 0;
+  const virtualZ = step && step.operation === "virtual_z";
+  const durationUs = stepDurationUs(step);
+  const cueMs = pulse && pulse.ms > 0 ? pulse.ms : virtualZ ? VIRTUAL_Z_MS * scale : 0;
+  state.timing = {
+    durationUs,
+    cumulativeUs: cumulativeUs(state.data, state.stepIndex),
+    idleUs: state.timing.idleUs || [],
+    scale,
+    start: now,
+    active: cueMs > 0,
+    visualMs: cueMs,
+  };
   stopGateSounds();
   if (step && forward && !instant) playGateSound(step.operation, state.pulseMs);
 
@@ -228,8 +275,11 @@ export function updateStep(index, instant = false) {
   const twoIonGate = step && (step.operation === "ms" || step.operation === "zz")
     && step.targets.length === 2;
   state.gate = twoIonGate
-    ? { targets: step.targets.slice(), start: now, end: now + pulse.ms }
-    : { targets: [], start: 0, end: 0 };
+    ? {
+        targets: step.targets.slice(), start: now, end: now + pulse.ms,
+        operation: step.operation, angle: step.angle,
+      }
+    : { targets: [], start: 0, end: 0, operation: "", angle: 0 };
 
   if (state.three.laserMesh) {
     state.three.laserMesh.material.uniforms.uLaserColor.value.copy(
@@ -237,6 +287,7 @@ export function updateStep(index, instant = false) {
     );
   }
 
+  const idleUsByQubit = new Array(state.qubits.length).fill(0);
   for (let q = 0; q < state.qubits.length; q++) {
     const qubit = state.qubits[q];
     const vector = (states[q] || [0, 0, 1]).slice();
@@ -245,16 +296,53 @@ export function updateStep(index, instant = false) {
     // The state of the register is pure, so a qubit is entangled with the others
     // exactly when its own Bloch vector is shorter than 1 (the reduced state is
     // mixed). The halo follows that, and not the last two-qubit gate that ran.
-    qubit.entangled = Math.hypot(vector[0], vector[1], vector[2]) < ENTANGLED_R;
+    const radius = Math.hypot(vector[0], vector[1], vector[2]);
+    qubit.entangled = radius < ENTANGLED_R;
+    qubit.purity = (1 + Math.min(1, radius) ** 2) / 2;
     qubit.vibration = step && step.vibration ? step.vibration[q] || 0 : 0;
-    // The heat of the ion is how long it has spent idle: an ion that nobody
-    // addresses keeps decohering while the others are driven, so it turns red.
-    // Coherence decays with the idle time and not with the length of the
-    // circuit, so the count is absolute (see DECOHERENCE_IDLE_STEPS). It only
-    // grows, so a qubit never goes back to a healthy colour.
-    qubit.decoherence = step && step.inactivity
-      ? 1 - Math.exp(-step.inactivity[q] / DECOHERENCE_IDLE_STEPS)
+    // Crosstalk from nearby addressed ions: the JSON has no crosstalk field, so
+    // it is estimated from the distance to the targets of the step.
+    qubit.crosstalk = crosstalkFor(step, q);
+    // The heat of the ion combines the step-count inactivity of the JSON with
+    // the physical idle time accumulated from the gate durations. Coherence
+    // decays with the idle time itself, so the count is absolute (see
+    // DECOHERENCE_IDLE_STEPS and DECOHERENCE_IDLE_US). It only grows, so a
+    // qubit never goes back to a healthy colour.
+    const idleUs = step ? idleUsThroughStep(state.data, state.stepIndex - 1, q) : 0;
+    idleUsByQubit[q] = idleUs;
+    qubit.idleUs = idleUs;
+    const inactiveSteps = step && step.inactivity ? step.inactivity[q] || 0 : 0;
+    qubit.decoherence = step
+      ? Math.min(0.88, 1 - Math.exp(
+          -(inactiveSteps / DECOHERENCE_IDLE_STEPS + idleUs / DECOHERENCE_IDLE_US)
+        ))
       : 0;
+    // Phase and axis cues: the phase of the target ion, or the turn of the
+    // VirtualZ around the vertical axis of its own Bloch sphere.
+    const previousVz = state.stepIndex >= 2 && state.data.steps[state.stepIndex - 2].virtual_z
+      ? state.data.steps[state.stepIndex - 2].virtual_z[q] : 0;
+    const currentVz = step && step.virtual_z ? step.virtual_z[q] : 0;
+    qubit.virtualZ = currentVz;
+    qubit.virtualZFrom = previousVz;
+    qubit.virtualZTo = currentVz;
+    const targetIndex = step ? step.targets.indexOf(q) : -1;
+    qubit.phase = targetIndex >= 0 && step.phases
+      ? step.phases[targetIndex] || 0 : 0;
+    qubit.focusActive = Boolean(pulse && qubit.isTarget);
+    if (pulse && qubit.isTarget) {
+      qubit.phaseStart = now;
+      qubit.phaseEnd = now + pulse.ms;
+    } else {
+      qubit.phaseStart = 0;
+      qubit.phaseEnd = 0;
+    }
+    if (virtualZ && qubit.isTarget) {
+      qubit.virtualZStart = now;
+      qubit.virtualZEnd = now + VIRTUAL_Z_MS * scale;
+    } else {
+      qubit.virtualZStart = 0;
+      qubit.virtualZEnd = 0;
+    }
     // The laser is off unless this step fires it on this ion, so moving to a
     // step that does not fire it cancels a pulse that is still fading.
     if (pulse && qubit.isTarget) {
@@ -271,6 +359,7 @@ export function updateStep(index, instant = false) {
       qubit.motion = motionFor(q, previous, state.stepIndex, now, pulse);
     }
   }
+  state.timing.idleUs = idleUsByQubit;
   updateReadouts(step);
   highlightStep(state.stepIndex);
   renderDetails(step);

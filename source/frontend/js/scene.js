@@ -15,6 +15,8 @@ import { createIonTrap, updateTrap } from "./trap.js";
 import { createHorizontalLayer, updateHorizontal } from "./horizontal.js";
 import { createMeasurement, updateMeasurement } from "./measurement.js";
 import { createSelection, updateSelection } from "./selection.js";
+import { createPhaseCues, updatePhaseCues } from "./phase.js";
+import { updateTimeBar } from "./timing.js";
 import { applyAtmosphere, createEnvironment } from "./environment.js";
 import { markPart } from "./components.js";
 
@@ -176,6 +178,10 @@ export function buildScene(n) {
     state.three.world.remove(state.three.world.children[0]);
   }
   state.qubits.length = 0;
+  state.three.phaseCues = [];
+  state.three.trapGlow = [];
+  state.three.trapPads = [];
+  state.three.trapRails = [];
   state.orbit.target = { x: 0, y: 0, z: 0 };
 
   const geometry = new THREE.BoxGeometry(BOX, BOX, BOX);
@@ -185,6 +191,8 @@ export function buildScene(n) {
   geometry.setAttribute("instanceEntangled", state.three.entangledAttribute);
   state.three.decoherenceAttribute = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
   geometry.setAttribute("instanceDecoherence", state.three.decoherenceAttribute);
+  state.three.crosstalkAttribute = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+  geometry.setAttribute("instanceCrosstalk", state.three.crosstalkAttribute);
 
   const material = new THREE.ShaderMaterial({
     uniforms: blochUniforms(),
@@ -245,7 +253,9 @@ export function buildScene(n) {
     state.qubits.push({
       x, label, valueLabel, valueText: "", current: [0, 0, 1], target: [0, 0, 1], motion: null,
       vibration: 0, isTarget: false, laserStart: 0, laserEnd: 0, entangled: false,
-      decoherence: 0,
+      decoherence: 0, crosstalk: 0, purity: 1, idleUs: 0,
+      phase: 0, phaseStart: 0, phaseEnd: 0, focusActive: false,
+      virtualZ: 0, virtualZFrom: 0, virtualZTo: 0, virtualZStart: 0, virtualZEnd: 0,
     });
   }
   state.three.instMesh.instanceMatrix.needsUpdate = true;
@@ -255,6 +265,9 @@ export function buildScene(n) {
     state.three.laserMesh.instanceMatrix.needsUpdate = true;
     lasers.add(state.three.laserMesh);
   }
+  // The phase/axis cues and focus spots of the addressing beams live with the
+  // lasers, so hiding the lasers also hides its cues.
+  lasers.add(createPhaseCues(n));
   state.three.world.add(labels, values, lasers, bus);
 
   // A rail above the chain holds every laser head. It sits behind the chain, on
@@ -662,10 +675,14 @@ export function animate(time) {
     if (state.three.decoherenceAttribute) {
       state.three.decoherenceAttribute.array[i] = qubit.decoherence || 0;
     }
+    if (state.three.crosstalkAttribute) {
+      state.three.crosstalkAttribute.array[i] = qubit.crosstalk || 0;
+    }
   }
   state.three.psiAttribute.needsUpdate = true;
   if (state.three.laserActive) state.three.laserActive.needsUpdate = true;
   if (state.three.decoherenceAttribute) state.three.decoherenceAttribute.needsUpdate = true;
+  if (state.three.crosstalkAttribute) state.three.crosstalkAttribute.needsUpdate = true;
   state.three.instMesh.material.uniforms.iTime.value = time * 0.001;
   if (state.three.laserMesh) {
     state.three.laserMesh.material.uniforms.iTime.value = time * 0.001;
@@ -673,8 +690,10 @@ export function animate(time) {
   updatePhonon(time);
   updateTrap(time);
   updateHorizontal(time);
+  updatePhaseCues(time);
   updateMeasurement(time);
   updateSelection(time);
+  updateTimeBar(time);
 
   state.three.renderer.render(state.three.scene, state.three.camera);
 

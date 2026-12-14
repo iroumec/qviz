@@ -1,11 +1,12 @@
-// The phonon bus and the mechanical jiggle of a two-qubit gate (MS or ZZ).
+// The phonon bus and the axial normal-mode motion of a two-qubit gate (MS or ZZ).
 //
 // The two ions do not talk with light: the whole chain is one elastic spring, so
 // the bus is a horizontal energy tube that joins the two targets and passes
-// through the ions in between. While the pulse runs, the chain between the two
-// targets swings (the targets more than the ions in between). Once the pulse
-// ends, the two targets keep a halo that pulses in step, to show the
-// entanglement.
+// through the ions in between. While the pulse runs, the chain oscillates along
+// X in a standing-wave normal mode (the targets move most, intermediate ions
+// follow with the mode's sign), with a smaller vertical jiggle as a secondary
+// cue. Once the pulse ends, the two targets keep a halo that pulses in step, to
+// show the entanglement.
 
 import * as THREE from "three";
 import { state } from "./state.js";
@@ -15,12 +16,50 @@ import {
   BUS_OPACITY,
   BUS_RADIUS,
   JIGGLE_FAINT,
-  JIGGLE_SPEED,
   JIGGLE_STRONG,
   LASER_ENTANGLER_COLOR,
+  PHONON_MODE_AMPLITUDE,
+  PHONON_MODE_SPEED,
 } from "./config.js";
 
 const dummy = new THREE.Object3D();
+
+/**
+ * The standing-wave shape of axial normal mode ``mode`` (1..count) for a chain
+ * of ``count`` ions, normalised to a maximum of 1. The ends of the chain move
+ * more in the low modes and every mode has its own nodes.
+ */
+export function normalModeShape(count, mode) {
+  const shape = new Array(count);
+  let peak = 0;
+  for (let i = 0; i < count; i++) {
+    const value = Math.sin(((i + 1) * Math.PI * mode) / (count + 1));
+    shape[i] = value;
+    peak = Math.max(peak, Math.abs(value));
+  }
+  if (peak > 0) for (let i = 0; i < count; i++) shape[i] /= peak;
+  return shape;
+}
+
+/**
+ * The normal mode that couples the two targets most strongly: the mode whose
+ * shape has the largest product of amplitudes at both target positions. Ties
+ * prefer the lower-frequency (lower-order) mode.
+ */
+export function chooseNormalMode(targets, count) {
+  if (count < 2 || !targets || targets.length < 2) return 1;
+  let best = 1;
+  let bestScore = -Infinity;
+  for (let mode = 1; mode <= count; mode++) {
+    const shape = normalModeShape(count, mode);
+    const score = Math.abs(shape[targets[0]] * shape[targets[1]]);
+    if (score > bestScore + 1e-6) {
+      bestScore = score;
+      best = mode;
+    }
+  }
+  return best;
+}
 
 /** Build the bus mesh, or null when the host did not provide its shaders. */
 export function createPhononBus() {
@@ -81,17 +120,26 @@ export function updatePhonon(time) {
 
   const low = running ? Math.min(gate.targets[0], gate.targets[1]) : 0;
   const high = running ? Math.max(gate.targets[0], gate.targets[1]) : -1;
+  const mode = running ? chooseNormalMode(gate.targets, qubits.length) : 1;
+  if (running) gate.mode = mode;
+  const shape = running ? normalModeShape(qubits.length, mode) : null;
   const entangled = three.entangledAttribute;
 
   for (let i = 0; i < qubits.length; i++) {
     const qubit = qubits[i];
+    let x = qubit.x;
     let y = 0;
     if (running && i >= low && i <= high && state.view.jiggle && !state.view.reducedMotion) {
       const strong = i === gate.targets[0] || i === gate.targets[1];
-      const amplitude = (strong ? JIGGLE_STRONG : JIGGLE_FAINT) * intensity;
-      y = amplitude * Math.sin(time * JIGGLE_SPEED + i * 0.6);
+      // Axial normal-mode standing wave along the chain. A slight transverse
+      // component keeps the two target ions readable when they are at a node.
+      const fallback = strong ? JIGGLE_STRONG : JIGGLE_FAINT;
+      const amplitude = (shape ? PHONON_MODE_AMPLITUDE * shape[i] : fallback) * intensity;
+      const phase = time * PHONON_MODE_SPEED;
+      x += amplitude * Math.sin(phase);
+      y = (strong ? 0.04 : 0) * JIGGLE_FAINT * Math.sin(phase * 1.7 + i * 0.4);
     }
-    dummy.position.set(qubit.x, y, 0);
+    dummy.position.set(x, y, 0);
     dummy.updateMatrix();
     three.instMesh.setMatrixAt(i, dummy.matrix);
     if (entangled) {

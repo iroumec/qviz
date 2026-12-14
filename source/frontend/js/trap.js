@@ -29,6 +29,7 @@ import {
   TRAP_RAIL_Z,
   TRAP_THICKNESS,
   TRAP_TOP,
+  TRAP_ZONE_SIZE,
 } from "./config.js";
 
 const SUBSTRATE_COLOR = 0x111214;
@@ -42,6 +43,12 @@ const FIELD_COLOR = 0xdcd8cf;
 
 const PAD_MATERIAL = { color: PAD_COLOR, roughness: 0.5, metalness: 0.65 };
 const GLOW_OPACITY = 0.42;
+const ZONE_SEAM_COLOR = 0x0b0c0e;
+
+// Reusable colours for the live electrode colours in `updateTrap`.
+const PAD_BASE_COLOR = new THREE.Color(PAD_COLOR);
+const PAD_FIELD_COLOR = new THREE.Color(FIELD_COLOR);
+const PAD_SCRATCH = new THREE.Color();
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -85,11 +92,13 @@ export function createIonTrap(n) {
     color: RAIL_COLOR, roughness: 0.42, metalness: 0.75,
   });
   const railY = TRAP_TOP + TRAP_RAIL_HEIGHT / 2;
+  state.three.trapRails = [];
   for (const side of [-1, 1]) {
     const rail = new THREE.Mesh(railGeometry, railMaterial);
     rail.position.set(0, railY, side * TRAP_RAIL_Z);
     group.add(rail);
     markPart(rail, "rfRail");
+    state.three.trapRails.push(rail);
   }
 
   // The direct-current control electrodes, segmented along the chain on both
@@ -99,20 +108,44 @@ export function createIonTrap(n) {
   const padCount = Math.max(3, Math.round(width / TRAP_PAD_SPACING) | 1);
   const padX0 = -((padCount - 1) / 2) * TRAP_PAD_SPACING;
   const padGeometry = new THREE.BoxGeometry(TRAP_PAD_WIDTH, TRAP_PAD_HEIGHT, TRAP_PAD_LENGTH);
-  const padMaterial = new THREE.MeshStandardMaterial(PAD_MATERIAL);
   const dummy = new THREE.Object3D();
   const padY = TRAP_TOP + TRAP_PAD_HEIGHT / 2;
+  state.three.trapPads = [];
   for (const side of [-1, 1]) {
-    const pads = new THREE.InstancedMesh(padGeometry, padMaterial, padCount);
+    const pads = new THREE.InstancedMesh(
+      padGeometry, new THREE.MeshStandardMaterial(PAD_MATERIAL), padCount
+    );
     pads.frustumCulled = false;
     for (let i = 0; i < padCount; i++) {
       dummy.position.set(padX0 + i * TRAP_PAD_SPACING, padY, side * TRAP_PAD_Z);
       dummy.updateMatrix();
       pads.setMatrixAt(i, dummy.matrix);
+      pads.setColorAt(i, PAD_BASE_COLOR);
     }
     pads.instanceMatrix.needsUpdate = true;
+    if (pads.instanceColor) pads.instanceColor.needsUpdate = true;
     group.add(pads);
     markPart(pads, "pad");
+    state.three.trapPads.push({ mesh: pads, padX0, padCount });
+  }
+
+  // Subtle insulating seams split the segmented DC electrodes into zones of
+  // `TRAP_ZONE_SIZE` ions. A long chain is controlled zone by zone, not as one
+  // continuous pair of rows; the seams make that grouping readable.
+  if (n > TRAP_ZONE_SIZE) {
+    const seamGeometry = new THREE.BoxGeometry(
+      0.07, 0.03, 2 * TRAP_PAD_Z + TRAP_PAD_LENGTH + 0.12
+    );
+    const seamMaterial = new THREE.MeshStandardMaterial({
+      color: ZONE_SEAM_COLOR, roughness: 0.55, metalness: 0.4,
+    });
+    for (let zone = TRAP_ZONE_SIZE; zone < n; zone += TRAP_ZONE_SIZE) {
+      const x = (zone - (n - 1) / 2 - 0.5) * SPACING;
+      const seam = new THREE.Mesh(seamGeometry, seamMaterial);
+      seam.position.set(x, TRAP_TOP + 0.015, 0);
+      group.add(seam);
+      markPart(seam, "substrate");
+    }
   }
 
   // The ceramic chip carrier under the substrate, with its gold bond pads.
@@ -272,9 +305,55 @@ export function createIonTrap(n) {
   return group;
 }
 
-/** Light the electrodes of the target ions. */
+/**
+ * Animate the electrodes of the trap: the pads under a target ion glow warm
+ * white, the pads of its four-ion zone pick up a faint voltage shift, all pads
+ * carry a slow live bias, and the RF rails pulse slightly while they confine
+ * the chain.
+ */
 export function updateTrap(time) {
   const rows = state.three.trapGlow;
+  const n = state.qubits.length;
+  if (n > 0 && state.three.trapPads && state.three.trapPads.length) {
+    const targets = new Array(n).fill(false);
+    const zones = new Array(Math.max(1, Math.ceil(n / TRAP_ZONE_SIZE))).fill(false);
+    let anyTarget = false;
+    for (let i = 0; i < n; i++) {
+      if (state.qubits[i] && state.qubits[i].isTarget) {
+        targets[i] = true;
+        zones[Math.floor(i / TRAP_ZONE_SIZE)] = true;
+        anyTarget = true;
+      }
+    }
+    for (const entry of state.three.trapPads) {
+      const { mesh, padX0, padCount } = entry;
+      for (let p = 0; p < padCount; p++) {
+        const x = padX0 + p * TRAP_PAD_SPACING;
+        let near = Math.round(x / SPACING + (n - 1) / 2);
+        near = Math.max(0, Math.min(n - 1, near));
+        const nearX = (near - (n - 1) / 2) * SPACING;
+        const distance = Math.abs(x - nearX);
+        let level = 0;
+        if (targets[near] && distance <= TRAP_PAD_SPACING * 0.6) level = 1;
+        else if (zones[Math.floor(near / TRAP_ZONE_SIZE)]) level = 0.22;
+        // A small live voltage ripple on every pad, never above the target cue.
+        const live = 0.025 + 0.015 * Math.sin(time * 0.0015 + x * 0.55);
+        const amount = Math.max(live, level);
+        if (amount >= 0.999) PAD_SCRATCH.copy(PAD_FIELD_COLOR);
+        else PAD_SCRATCH.copy(PAD_BASE_COLOR).lerp(PAD_FIELD_COLOR, amount);
+        mesh.setColorAt(p, PAD_SCRATCH);
+      }
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    if (state.three.trapRails) {
+      const rf = 0.05 + 0.035 * Math.sin(time * 0.004);
+      const boost = anyTarget ? 0.12 * (0.7 + 0.3 * Math.sin(time * 0.008)) : 0;
+      for (const rail of state.three.trapRails) {
+        rail.material.emissive.setRGB(0.6, 0.52, 0.4);
+        rail.material.emissiveIntensity = rf + boost;
+      }
+    }
+  }
   for (let i = 0; i < rows.length; i++) {
     const target = state.qubits[i] && state.qubits[i].isTarget;
     const glow = target ? GLOW_OPACITY * (0.7 + 0.3 * Math.sin(time * 0.008)) : 0;

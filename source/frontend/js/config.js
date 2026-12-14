@@ -41,19 +41,30 @@ export const TRAP_RAIL_HEIGHT = 0.055;
 export const TRAP_RAIL_MARGIN = 0.65;
 export const TRAP_CARRIER_MARGIN = 0.7;
 export const TRAP_CARRIER_THICKNESS = 0.32;
+export const TRAP_ZONE_SIZE = 4;
 
-// The cutaway vacuum chamber: an octagonal flange around the trapping zone. Its
-// radius leaves room for the chip and keeps the optics outside the chamber.
-export function chamberRadius(n) {
+// Optical cue constants: collection cone and polarization/quantization markers.
+export const COLLECTION_CONE_OPACITY = 0.08;
+export const POLARIZATION_MARKERS = 9;
+
+// The cutaway vacuum chamber: an octagonal flange stretched along the trap
+// axis so that the schematic chain fits, with a fixed half-width on Z. In a
+// real apparatus the chamber does not grow with the number of trapped ions:
+// it stays the same centimetre-scale vessel around a microscopic chain. The
+// viewer stretches the enclosure only along X, so the transverse clearance and
+// the readout objective keep a realistic working distance.
+export const CHAMBER_HALF_Z = 5.0;
+export function chamberHalfX(n) {
   const half = ((n - 1) * SPACING) / 2;
-  return Math.max(5.0, half + TRAP_MARGIN + 1.0);
+  return Math.max(CHAMBER_HALF_Z, half + TRAP_MARGIN + 1.0);
 }
 
-// The distance from the centre of the chain to the side optics (beam launcher
-// and mirror) and to the readout objective, beyond the chamber viewports.
-export function opticsDistance(n) {
-  return chamberRadius(n) + 1.8;
+// The beam launcher and mirror sit just beyond the chamber ends along X. The
+// readout objective sits at a fixed distance on the -Z side.
+export function beamDistance(n) {
+  return chamberHalfX(n) + 1.8;
 }
+export const READOUT_DISTANCE = CHAMBER_HALF_Z + 1.8;
 
 // The horizontal optical layer: the global Raman beam (a cylinder through the
 // ions), the phonon guide rail, and the optics around the chain.
@@ -69,15 +80,15 @@ export const WAVE_RING_TUBE = 0.02;
 // ions; INTRO_MS is how long that preparation pulse lasts.
 export const INTRO_MS = 1500;
 
-// The decoherence heat of a qubit grows with the steps it has spent idle (not
+// The decoherence heat of a qubit grows with the time it has spent idle (not
 // addressed by any gate): an ion that nobody uses keeps decohering while the
 // others are driven, so it turns red. Coherence decays as exp(-t / T2) with the
-// idle time itself, not with the length of the circuit, so the heat is
-// 1 - exp(-idle / DECOHERENCE_IDLE_STEPS): the same idle count gives the same
-// colour in a short and in a long circuit. DECOHERENCE_IDLE_STEPS is the idle
-// count at which the ion is 63 % red; it is exaggerated on purpose, because the
-// real idle error of the profiles (1e-4 per step) would not be visible. It
-// comes from the step `inactivity` and only grows.
+// idle time itself; the viewer combines the step count of the JSON `inactivity`
+// with the didactic physical idle time (`DECOHERENCE_IDLE_US`), so an ion left
+// idle while other gates run degrades faster than one in a circuit of only
+// VirtualZ steps. DECOHERENCE_IDLE_STEPS is the idle count at which the step
+// term gives 63 % of the decay; it is exaggerated on purpose, because the real
+// idle error of the profiles (1e-4 per step) would not be visible.
 export const DECOHERENCE_IDLE_STEPS = 30;
 
 // A qubit whose Bloch vector is shorter than this is entangled with the rest of
@@ -115,21 +126,55 @@ export const RAIL_FRAG_URL = "../shaders/rail.frag";
 //
 // The beam is off by default. It is fired only for the target ions of a native
 // gate, and only while the step is applied, so that the gate is seen as a laser
-// pulse. The length of the pulse depends on the gate: a GPI2 pulse lasts
-// LASER_PULSE_MS, a GPI pulse lasts LASER_GPI_FACTOR times that, and the
-// two-qubit entanglers (MS and ZZ) last LASER_ENTANGLER_FACTOR times that.
+// pulse. The visual length is proportional to the didactic gate duration in
+// `GATE_DURATION_US`: LASER_PULSE_MS is the GPI2 reference, doubled for GPI
+// and tripled for a quarter-turn MS/ZZ, then scaled by the playback speed.
 export const LASER_MIN_Y = 0.0;
 export const LASER_MAX_Y = LENS_Y; // the beam leaves the lens of the device
 export const LASER_BOX = 0.6;
 export const LASER_PULSE_SPEED = 0.0;
 export const LASER_PULSE_MS = 650;
-export const LASER_GPI_FACTOR = 2;
-export const LASER_ENTANGLER_FACTOR = 3;
 
 // The colour of the two-qubit entangler laser (MS and ZZ), in linear RGB: a
 // muted sand, so a two-qubit gate is told apart from the cooler white of the
 // single-qubit gates without breaking the grey scale of the scene.
 export const LASER_ENTANGLER_COLOR = [0.95, 0.84, 0.66];
+
+// Didactic physical duration of every native gate, in microseconds. The
+// animation keeps the same proportions as the hardware: a GPI is twice a GPI2
+// and an MS/ZZ gate is three times a GPI2 for a quarter-turn entangling angle.
+// These are order-of-magnitude values for the viewer, not a calibration of a
+// particular machine.
+export const GATE_DURATION_US = {
+  gpi2: 20, gpi: 40, ms: 60, zz: 60, virtual_z: 0,
+};
+export const MS_REFERENCE_ANGLE = 0.25;
+
+/** Physical duration of a native operation in microseconds. */
+export function gateDurationUs(operation, angle) {
+  const base = GATE_DURATION_US[operation] || 0;
+  if ((operation === "ms" || operation === "zz") && typeof angle === "number") {
+    return base * Math.max(0.25, Math.abs(angle) / MS_REFERENCE_ANGLE);
+  }
+  return base;
+}
+
+// Playback speed choices. They scale the visual pulse and the time bar without
+// changing the physical duration that the panels show.
+export const TIME_SCALES = [0.25, 0.5, 1, 2];
+export const VIRTUAL_Z_MS = 360;
+
+// Phase/axis cues drawn around a target ion while its gate runs.
+export const PHASE_CUE_RADIUS = 1.18;
+export const PHASE_CUE_OPACITY = 0.85;
+export const VIRTUAL_Z_RADIUS = 1.32;
+
+// Crosstalk and heating cues derived from the existing JSON fields. A neighbor
+// ion picks up a small amount of drive while an adjacent ion is addressed, and
+// idle physical time adds to the step-count decoherence.
+export const CROSSTALK_RANGE = 1.7;
+export const CROSSTALK_STRENGTH = 0.32;
+export const DECOHERENCE_IDLE_US = 360;
 
 // The phonon bus: the energy tube that joins the two ions of a two-qubit gate
 // while it runs. It passes through the ions in between, because the whole chain
@@ -143,6 +188,12 @@ export const BUS_OPACITY = 0.7;
 export const JIGGLE_STRONG = 0.22;
 export const JIGGLE_FAINT = 0.08;
 export const JIGGLE_SPEED = 0.05;
+
+// The axial normal-mode motion of an MS/ZZ gate. The chain oscillates along X
+// with a standing-wave shape (a normal mode of the chain), not with a generic
+// vertical jiggle; the targets move according to their amplitude in that mode.
+export const PHONON_MODE_AMPLITUDE = 0.2;
+export const PHONON_MODE_SPEED = 0.045;
 
 // The automatic play. It waits at least PLAY_INTERVAL_MS between steps, and
 // waits for the laser pulse of the step to finish (plus PLAY_MARGIN_MS) when

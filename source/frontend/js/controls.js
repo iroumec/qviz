@@ -8,6 +8,7 @@ import { loadCircuitFile, loadFile, updateStep } from "./data.js";
 import { refreshPlayButton, runMeasurement } from "./panels.js";
 import { stopGateSounds } from "./sound.js";
 import { initTimeline } from "./timeline.js";
+import { setTimeScale } from "./timing.js";
 
 // The wait before the next step: the base interval, or the laser pulse of the
 // current step (plus a margin) when the gate fires one, so a long MS or ZZ
@@ -128,6 +129,20 @@ export function initControls() {
   };
   document.getElementById("shotsUp").addEventListener("click", () => bumpShots(1));
   document.getElementById("shotsDown").addEventListener("click", () => bumpShots(-1));
+
+  // Playback speed of the gate animation. It scales the pulse and the time bar
+  // without changing the physical duration shown in the step panel.
+  const timeScale = document.getElementById("timeScale");
+  if (timeScale) {
+    timeScale.value = String(state.timing.scale || 1);
+    timeScale.addEventListener("change", () => {
+      const applied = setTimeScale(timeScale.value);
+      timeScale.value = String(applied);
+      if (state.data && state.timing.active) {
+        state.timing.start = performance.now();
+      }
+    });
+  }
 
   document.addEventListener("dragover", (event) => {
     event.preventDefault();

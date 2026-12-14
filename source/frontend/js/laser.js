@@ -12,9 +12,9 @@ import {
   LASER_MAX_Y,
   LASER_PULSE_SPEED,
   LASER_PULSE_MS,
-  LASER_GPI_FACTOR,
-  LASER_ENTANGLER_FACTOR,
   LASER_ENTANGLER_COLOR,
+  GATE_DURATION_US,
+  gateDurationUs,
 } from "./config.js";
 import { state } from "./state.js";
 
@@ -166,21 +166,24 @@ export function laserColorFor(backend) {
  *
  * The colour is the species tint of the backend (see ``laserColorFor``) for the
  * single-qubit gates, and the entangler colour (muted sand) for the two-qubit
- * gates. The length is ``LASER_PULSE_MS`` for a GPI2,
- * ``LASER_GPI_FACTOR`` times that for a GPI, and ``LASER_ENTANGLER_FACTOR``
- * times that for MS and ZZ. The virtual Z fires nothing.
+ * gates. The visual length is proportional to the physical duration of the
+ * gate: GPI2 is ``LASER_PULSE_MS`` (20 us), GPI twice that (40 us), and MS/ZZ
+ * three times for a quarter-turn angle (60 us), scaled by ``angle`` when it is
+ * present. ``timeScale`` multiplies the animation length only. VirtualZ fires
+ * nothing.
  */
-export function laserPulseFor(operation, backend) {
-  if (operation === "gpi") {
-    return { color: laserColorFor(backend), ms: LASER_PULSE_MS * LASER_GPI_FACTOR };
-  }
-  if (operation === "gpi2") {
-    return { color: laserColorFor(backend), ms: LASER_PULSE_MS };
-  }
-  if (operation === "ms" || operation === "zz") {
+export function laserPulseFor(operation, backend, angle, timeScale = 1) {
+  const scale = Number.isFinite(timeScale) && timeScale > 0 ? timeScale : 1;
+  if (operation === "gpi" || operation === "gpi2" || operation === "ms" || operation === "zz") {
+    const reference = GATE_DURATION_US.gpi2;
+    const durationUs = gateDurationUs(operation, angle);
+    const color = operation === "ms" || operation === "zz"
+      ? new THREE.Color(...LASER_ENTANGLER_COLOR)
+      : laserColorFor(backend);
     return {
-      color: new THREE.Color(...LASER_ENTANGLER_COLOR),
-      ms: LASER_PULSE_MS * LASER_ENTANGLER_FACTOR,
+      color,
+      durationUs,
+      ms: (LASER_PULSE_MS * durationUs / reference) * scale,
     };
   }
   return null;

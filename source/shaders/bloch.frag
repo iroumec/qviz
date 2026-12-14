@@ -28,6 +28,7 @@ varying vec3 vInstancePos;
 varying vec3 vPsi;
 varying float vEntangled;
 varying float vDecoherence;
+varying float vCrosstalk;
 
 #define MAX_STEPS 64
 #define MAX_DIST 4.5
@@ -43,6 +44,7 @@ const float SPECULAR_LIGHTEN = 0.4;
 
 // The halo of an entangled ion, in the entangler colour (muted sand).
 const vec3 COLOR_HALO = vec3(0.82, 0.72, 0.55);
+const vec3 COLOR_CROSSTALK = vec3(0.78, 0.62, 0.5);
 
 const float INTENSITY_AXIS = 0.0008;
 const float INTENSITY_STATE_VEC = 0.0025;
@@ -54,6 +56,7 @@ const float INTENSITY_DOTS = 0.0015;
 const float INTENSITY_SWEEP_AZIMUTH = 0.00015;
 const float INTENSITY_SWEEP_POLAR = 0.00015;
 const float INTENSITY_HALO = 0.0005;
+const float INTENSITY_CROSSTALK = 0.0007;
 
 // The speed of the synchronized halo of an entangled ion.
 const float HALO_SPEED = 5.0;
@@ -263,6 +266,12 @@ void main() {
         if (vEntangled > 0.5 && uHalo > 0.5) {
             float halo = uMotion > 0.5 ? 0.5 + 0.5 * sin(iTime * HALO_SPEED) : 1.0;
             glow += COLOR_HALO * (INTENSITY_HALO / (sphere * sphere + 0.0001)) * edgeOpacity * halo;
+        }
+
+        // Crosstalk from a nearby addressed ion: a faint warm shell that does
+        // not change the state vector, only marks the unwanted drive.
+        if (vCrosstalk > 0.001) {
+            glow += COLOR_CROSSTALK * (INTENSITY_CROSSTALK * vCrosstalk / (sphere * sphere + 0.0001)) * (0.25 + edgeOpacity);
         }
         
         d0 += sphere * RAY_ADVANCE;

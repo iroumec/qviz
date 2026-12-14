@@ -16,39 +16,44 @@ and a test fails if a new pickable part is added without its catalogue entry.
 
 | Object (`id`) | What it means in the viewer | In a real laboratory | Status and sources |
 | --- | --- | --- | --- |
-| Optical table (`table`) | A dark anodised breadboard with a grid of threaded holes, a finished edge, and four vibration-isolation legs down to the floor. It carries the chamber, the optics and the coils. | An optical table with a regular tapped-hole grid (often 25 mm pitch) on a pneumatically isolated stiff top that damps building vibrations. | Corrected and detailed (the grid of lines was replaced by threaded holes; legs and an edge were added) |
+| Optical table (`table`) | A dark anodised breadboard with a grid of threaded holes, a finished edge, and four vibration-isolation legs down to the floor. It carries the chamber, the optics and the coils; its length along X follows the chain while its depth on Z stays fixed. | An optical table with a regular tapped-hole grid (often 25 mm pitch) on a pneumatically isolated stiff top that damps building vibrations. Its size is chosen once for the experiment and does not depend on how many ions are trapped. | Corrected and detailed (the grid of lines was replaced by threaded holes; legs and an edge were added; length scales only along X) |
 | Laboratory floor (`floor`) | A neutral dark surface under the isolation legs. It is the backdrop of the room and gives the scene scale and depth. | The floor of the optics laboratory. | Backdrop |
-| Ion and Bloch sphere (`ion`) | One trapped atom per qubit, spaced by `SPACING = 3` along X, `1.6` above the chip. A Bloch sphere of radius about `1` shows its state; the arrow is the reduced state vector, the angle sweeps follow the vector, and the clay tint and dimming show decoherence from idle steps. The target ion is highlighted in warm white. | Ions are a few micrometres to tens of micrometres apart (typically 3–20 µm), float about 50–230 µm above a microfabricated chip, and are not physical balls: the Bloch sphere is a mathematical object. | Schematic scale; decoherence is exaggerated and labelled | [Monroe notes](#src-monroe), [Chiaverini 2005](#src-chiaverini), [NJP 2012](#src-njp2012), [NJP 2014](#src-njp2014) |
-| Trap substrate (`substrate`) | The dark mirror-like silicon chip under the chain, with a central grounded strip between the RF rails. | A silicon or fused-silica chip with a metal electrode layer in a five-wire surface-electrode geometry. | Corrected (was an open plate on four legs) | [Chiaverini 2005](#src-chiaverini), [Seidelin 2006](#src-seidelin), [NJP 2013](#src-njp2013) |
-| RF electrodes (`rfRail`) | Two continuous metal rails flanking the central channel, running along the chain. | The two radio-frequency rails of a linear Paul trap; the oscillating voltage creates the pseudopotential minimum that confines the ions at a fixed height above the surface. | Corrected (replaces one vertical "field ring" per ion) | [Chiaverini 2005](#src-chiaverini), [NJP 2013](#src-njp2013) |
-| DC control electrodes (`pad`) | Two rows of segmented metal electrodes outside the RF rails; the pair under a target ion glows warm white. | Two rows of segmented DC electrodes that shape the axial potential and set the equilibrium position of every ion; the glow is a viewer cue, not a physical light. | Corrected and labelled | [Chiaverini 2005](#src-chiaverini), [NJP 2013](#src-njp2013) |
+| Ion and Bloch sphere (`ion`) | One trapped atom per qubit, spaced by a constant schematic `SPACING = 3` along X, `1.6` above the chip. A Bloch sphere of radius about `1` shows its state; the arrow is the reduced state vector and its length shows purity, the angle sweeps follow the vector, the clay tint and dimming show decoherence from idle steps and physical idle time, and a faint warm shell marks estimated crosstalk from a nearby addressed ion. A phase axis and focus spot appear while a single-qubit gate runs, and a faint ring turns with VirtualZ. The target ion is highlighted in warm white. | Ions are a few micrometres to tens of micrometres apart (typically 3–20 µm), float about 50–230 µm above a microfabricated chip, and are not physical balls: the Bloch sphere is a mathematical object. In a fixed trap, adding ions makes the spacing slightly smaller, not the chamber larger. | Schematic scale; decoherence, purity and crosstalk are exaggerated or estimated and labelled | [Monroe notes](#src-monroe), [Chiaverini 2005](#src-chiaverini), [NJP 2012](#src-njp2012), [NJP 2014](#src-njp2014) |
+| Trap substrate (`substrate`) | The dark mirror-like silicon chip under the chain, with a central grounded strip between the RF rails; chains longer than four ions carry dark seams that split the electrode rows into independently controlled zones. | A silicon or fused-silica chip with a metal electrode layer in a five-wire surface-electrode geometry, often divided into zones so a long chain can be shuttled and controlled region by region. | Corrected (was an open plate on four legs); zone seams added for long chains | [Chiaverini 2005](#src-chiaverini), [Seidelin 2006](#src-seidelin), [NJP 2013](#src-njp2013) |
+| RF electrodes (`rfRail`) | Two continuous metal rails flanking the central channel, running along the chain; they carry a slow live emissive pulse that rises while a gate addresses an ion. | The two radio-frequency rails of a linear Paul trap; the oscillating voltage creates the pseudopotential minimum that confines the ions at a fixed height above the surface. | Corrected (replaces one vertical "field ring" per ion); live pulse is a viewer cue | [Chiaverini 2005](#src-chiaverini), [NJP 2013](#src-njp2013) |
+| DC control electrodes (`pad`) | Two rows of segmented metal electrodes outside the RF rails; the pair under a target ion glows warm white, its four-ion zone picks up a faint shift, and all pads carry a small live bias ripple. | Two rows of segmented DC electrodes that shape the axial potential and set the equilibrium position of every ion; the glow is a viewer cue, not a physical light. | Corrected and labelled; zoned feedback added | [Chiaverini 2005](#src-chiaverini), [NJP 2013](#src-njp2013) |
 | Trap mount (`trapMount`) | A ceramic chip carrier with individual gold bond pads, thin gold bus traces, gold wire bonds from the chip edge, four socket-head corner screws, a copper mounting block and a dark base plate. | The chip is die-bonded and wire-bonded to a ceramic package (often a CPGA carrier), clamped on a copper block for thermal contact and mechanical stability. | Corrected and detailed (was four legs to the table) | [NJP 2012](#src-njp2012), [NJP 2014](#src-njp2014) |
-| Vacuum chamber cutaway (`viewport`) | An octagonal stainless-steel CF flange cut open around the trapping zone, with sixteen bolts and washers, a thin copper gasket seam, four bolted viewport ports (dark bore, smoked glass, copper seal ring, eight bolts each) and four support posts with feet, collars and bolts. | A closed ultra-high-vacuum chamber (typically about $10^{-11}$ Torr) built from stainless-steel CF flanges, viewports, an ion pump and a getter; trapped ions need UHV so collisions with background gas do not eject them or disturb their states. | Corrected cutaway (was a decorative ring with eight "pool" anchors) and detailed | [Bruzewicz 2019](#src-bruziewicz), [NJP 2014](#src-njp2014) |
+| Vacuum chamber cutaway (`viewport`) | An octagonal stainless-steel CF flange cut open around the trapping zone, stretched along X with the chain and with a fixed half-width on Z (`CHAMBER_HALF_Z = 5`), with sixteen bolts and washers, a thin copper gasket seam, four bolted viewport ports (dark bore, smoked glass, copper seal ring, eight bolts each) and four support posts with feet, collars and bolts. | A closed ultra-high-vacuum chamber (typically about $10^{-11}$ Torr) built from stainless-steel CF flanges, viewports, an ion pump and a getter; trapped ions need UHV so collisions with background gas do not eject them or disturb their states. A real chamber is a fixed vessel about 10–20 cm across; it does not grow with the number of ions. | Corrected cutaway (was a decorative ring with eight "pool" anchors), detailed, and elongated only along the trap axis as a schematic | [Bruzewicz 2019](#src-bruziewicz), [NJP 2014](#src-njp2014) |
 | Ion pump (`ionPump`) | A tee on a diagonal port on the left side of the chamber with a blank outer flange, a vertical branch and flange, a finned pump body with magnet collars, a ceramic high-voltage feedthrough and a cable down to the table. | An ion pump keeps the chamber under UHV: a strong magnetic field traps electrons, which ionise residual gas; the ions are accelerated into the cathode and buried. The fins dissipate heat. | Added (named in the inspector) | [Bruzewicz 2019](#src-bruziewicz), [NJP 2014](#src-njp2014) |
-| Magnetic field coils (`coil`) | One pair of copper coils above and below the trap, each a sixteen-turn winding pack on a dark former with bobbin flanges; the upper coil sits higher so the chain stays visible. The field is vertical. Each coil is braced to the posts. | Several independent coils outside the vacuum chamber define the quantisation axis and cancel stray fields. The field is a few gauss and in surface-electrode traps is usually parallel to the chip surface. | Simplified and labelled (one vertical pair as a schematic instead of several pairs); winding and former detailed | [Bruzewicz 2019](#src-bruziewicz), [Chiaverini 2005](#src-chiaverini) |
-| Coil posts (`post`) | Two steel posts on the table, outside the chamber and perpendicular to the default view, with base plates, caps, brackets and bolt heads holding the coil pair. | Rigid supports that hold the field coils in place around the chamber. | Corrected and detailed | — |
-| Fiber collimator (`beamLauncher`) | The black anodised collimator with a steel flange, fluted ring, warm index band, tapered nose and steel aperture, plus its fiber connector and a fiber cable that falls to the table. It launches the global Raman beam along the chain through the chamber window. | A fiber collimator couples a laser delivered by an optical fiber into a free-space beam; in a real setup the beam is shaped and gated by shared modulators and optics outside the vacuum chamber. | Corrected optics, schematic beam | [IonQ Forte 2023](#src-forte), [Bruzewicz 2019](#src-bruziewicz) |
+| Magnetic field coils (`coil`) | One pair of elongated copper coils above and below the trap, each a sixteen-turn winding pack on a dark former with bobbin flanges; their X span follows the chain while their Z half-width stays fixed (`6.8`), and the upper coil sits higher so the chain stays visible. The field is vertical. Each coil is braced to the posts. | Several independent coils outside the vacuum chamber define the quantisation axis and cancel stray fields. The field is a few gauss and in surface-electrode traps is usually parallel to the chip surface. Real coils are fixed circular or racetrack windings around the chamber; they do not move out as more ions are trapped. | Simplified and labelled (one vertical pair as a schematic instead of several pairs; stretched along X only for legibility); winding and former detailed | [Bruzewicz 2019](#src-bruziewicz), [Chiaverini 2005](#src-chiaverini) |
+| Coil posts (`post`) | Two steel posts on the table, outside the chamber and perpendicular to the default view, with base plates, caps, brackets and bolt heads holding the elongated coil pair at two points. | Rigid supports that hold the field coils in place around the chamber. | Corrected and detailed | — |
+| Fiber collimator (`beamLauncher`) | The black anodised collimator with a steel flange, fluted ring, warm index band, tapered nose and steel aperture, plus its fiber connector and a fiber cable that falls to the table, an acousto-optic modulator (AOM) housing with a lit indicator, and a shutter blade that lifts out of the beam path while the beam fires. It launches the global Raman beam along the chain through the chamber window. | A fiber collimator couples a laser delivered by an optical fiber into a free-space beam; in a real setup the beam is shaped and gated by shared modulators and shutters outside the vacuum chamber. | Corrected optics, schematic beam; AOM/shutter cue added | [IonQ Forte 2023](#src-forte), [Bruzewicz 2019](#src-bruziewicz) |
 | Retro-reflecting mirror (`mirror`) | A kinematic mirror mount at the far end of the chain: chamfered front cell, steel retaining ring, ribbed back plate, three knurled thumbscrew adjusters around a central slotted lock screw. Its face points toward the ions. | A kinematic mirror retro-reflects the global beam to form the counter-propagating pair along the trap axis; the adjusters align the return beam onto the chain. | Corrected optics, schematic beam | [IonQ Forte 2023](#src-forte), [Monroe notes](#src-monroe) |
-| Readout objective (`readoutLens`) | A high-numerical-aperture objective on the -Z side of the chain, perpendicular to it: black anodised barrel, fluted focus ring, warm index band, flared nose, steel retaining ring, dark aperture and thick convex smoke-grey glass. It collects the fluorescence of every ion side by side. | A high-NA objective images state-dependent fluorescence onto PMTs or an EMCCD; it often sits above the trap, inside the vacuum chamber (as in Forte) or outside a viewport. | Corrected position (perpendicular to the chain) and detailed | [Bruzewicz 2019](#src-bruziewicz), [IonQ Forte 2023](#src-forte) |
+| Readout objective (`readoutLens`) | A high-numerical-aperture objective on the -Z side of the chain, perpendicular to it and at a fixed working distance (`READOUT_DISTANCE = 6.8`) that does not change with the number of qubits: black anodised barrel, fluted focus ring, warm index band, flared nose, steel retaining ring, dark aperture and thick convex smoke-grey glass. It collects the fluorescence of every ion side by side; during measurement a faint grey cone widens from the front element to the chain to show the collected solid angle. | A high-NA objective images state-dependent fluorescence onto PMTs or an EMCCD; it often sits above the trap, inside the vacuum chamber (as in Forte) or outside a viewport. Its working distance is a few centimetres and stays fixed as the chain grows; the field of view, not the lens distance, covers more ions. | Corrected position (perpendicular to the chain), detailed, and fixed working distance; collection cone added | [Bruzewicz 2019](#src-bruziewicz), [IonQ Forte 2023](#src-forte) |
 | Optics stand (`stand`) | A bolted base plate with two socket-head bolts, a black post holder with knurled collar and setscrew, a stainless-steel post and the clamp under the collimator, the mirror and the objective. | Standard post and post-holder assemblies on an optical table, with a clamping fork or base plate bolted to the tapped holes. | Added and detailed | — |
-| Global Raman beam (`raman`) | A cylinder along the chain from the collimator to the mirror, invisible at rest; it flashes with every gate and during the preparation intro, and it becomes the warm white readout beam during measurement. | Counter-propagating Raman beam pairs along the trap axis drive single-qubit rotations and two-qubit gates; the retro-reflected global beam is a common way to create a pair. | Corrected optics, schematic beam | [IonQ Forte 2023](#src-forte), [Monroe notes](#src-monroe) |
+| Global Raman beam (`raman`) | A cylinder along the chain from the collimator to the mirror, invisible at rest; it flashes with every gate and during the preparation intro, and it becomes the warm white readout beam during measurement. A row of faint double-headed arrows along the chain marks the vertical quantisation axis and the linear polarisation of the Raman light. | Counter-propagating Raman beam pairs along the trap axis drive single-qubit rotations and two-qubit gates; the retro-reflected global beam is a common way to create a pair. The polarisation and the static magnetic field set the quantisation axis. | Corrected optics, schematic beam and polarisation overlay | [IonQ Forte 2023](#src-forte), [Monroe notes](#src-monroe) |
 | Confinement axis / phonon guide (`guideRail`) | A faint steel thread through the ion centres that glows muted sand between the two ions of a running MS or ZZ gate. | The chain axis; the ions are coupled through the collective motional modes of the whole chain, not by a physical wire. | Schematic and labelled | [Monroe notes](#src-monroe) |
-| Phonon waves (`phononWave`) | Rings that travel along the guide rail while two ions are coupled. | A schematic representation of the collective oscillation; real driven excursions are nanometres and mode frequencies are about 0.1–10 MHz. | Schematic and labelled | [Monroe notes](#src-monroe), [Bruzewicz 2019](#src-bruziewicz) |
+| Phonon waves (`phononWave`) | Rings that travel along the guide rail while two ions are coupled; at the same time the chain oscillates along X with the shape of an axial normal mode, the targets moving most. | A schematic representation of the collective oscillation; real driven excursions are nanometres and mode frequencies are about 0.1–10 MHz. | Schematic and labelled | [Monroe notes](#src-monroe), [Bruzewicz 2019](#src-bruziewicz) |
 | Phonon bus (`bus`) | A translucent tube of energy between the two targets of an MS or ZZ gate; it passes through intermediate ions. | The coupling travels through the whole elastic chain as a collective vibration, not as light, and is not local to the space between the two targets. | Schematic and labelled | [Monroe notes](#src-monroe), [Bruzewicz 2019](#src-bruziewicz) |
 | Addressing rail (`laserRail`) | The dark rail above the chain, with a post at each end and an arm over every ion. | Real systems steer individual addressing beams with AOMs or AODs and shared optics outside the chamber. | Added simplification, labelled in the inspector | [IonQ Forte 2023](#src-forte), [Bruzewicz 2019](#src-bruziewicz) |
-| Addressing head (`laserHead`) | One detailed laser head per ion, hanging from the rail: fiber connector, bolted flange, body, focusing ring, barrel and glass aperture. It fires the vertical beam at its ion. | Individual addressing usually comes from shared acousto-optic modulators and focusing optics, not from one dedicated head per ion. | Simplified and labelled in the inspector | [IonQ Forte 2023](#src-forte), [Bruzewicz 2019](#src-bruziewicz) |
+| Addressing head (`laserHead`) | One detailed laser head per ion, hanging from the rail: fiber connector, bolted flange, body, focusing ring, barrel and glass aperture. It fires the vertical beam at its ion, with a focus spot and a phase axis while the gate runs. | Individual addressing usually comes from shared acousto-optic modulators and focusing optics, not from one dedicated head per ion. | Simplified and labelled in the inspector; focus and phase cues added | [IonQ Forte 2023](#src-forte), [Bruzewicz 2019](#src-bruziewicz) |
 
 The following visual effects have no pickable `id` of their own, because they
 are animations or overlays rather than physical objects:
 
 | Effect | What it shows |
 | --- | --- |
-| Vertical laser beams (`laser.vert` / `laser.frag`) | Volumetric beams from the addressing heads to the target ions; dark at rest, fired only for the gate of the current step. |
+| Vertical laser beams (`laser.vert` / `laser.frag`) | Volumetric beams from the addressing heads to the target ions; dark at rest, fired only for the gate of the current step. Their visual length follows the didactic physical duration of the gate (`GATE_DURATION_US`) and the playback speed. |
+| Phase axis, focus spot and VirtualZ ring | While GPI/GPI2 runs, a thin bar marks the equatorial rotation axis at the phase in `phases`; a focus spot sits at the ion. A VirtualZ shows a faint ring in the equator with a marker turning from the previous `virtual_z` to the new one. |
 | Preparation flash | The intro pulse of the global beam and the single glow of every ion when a circuit loads, a visual cue for initialisation to $\lvert 0\rangle$. |
-| Measurement fluorescence | The warm white readout beam, the glow of the ions in $\lvert 1\rangle$, the stream of photons toward the objective, and the $\lvert 0\rangle$ / $\lvert 1\rangle$ badges. |
+| Measurement fluorescence | The warm white readout beam, the shutter and AOM indicator following it, the faint collection cone, the proportional glow and photon stream from the ions toward the objective, and the $\lvert 0\rangle$ / $\lvert 1\rangle$ badges resolved with a didactic photon threshold. |
+| Histogram, threshold and confidence | The measurement panel lists the sampled bitstring histogram, the mean detected photons per ion against the threshold, and the confidence derived from the distance to it. |
+| Crosstalk shell | A faint warm shell on an ion near the targets of the current gate, estimated from the distance to the addressed ions; it does not change the state vector. |
+| Polarisation markers | Faint double-headed arrows along the chain marking the vertical quantisation axis and the linear polarisation of the Raman light. |
+| Zone seams and live trap drive | Dark seams split the DC electrode rows into four-ion zones on long chains; target pads glow, their zone shifts faintly, all pads ripple and the RF rails pulse. |
 | Selection arcs | Four warm-white arcs around the ions of the gate under the pointer in the timeline. |
 | Labels and value labels | The qubit name above each ion and the optional `(x, y, z)` state vector below it. |
-| Phonon jiggle and synchronized halo | The mechanical oscillation of the chain during an MS or ZZ pulse and the pulsing halo of an entangled ion; both are schematics. |
+| Phonon jiggle and synchronized halo | The axial normal-mode oscillation of the chain during an MS or ZZ pulse and the pulsing halo of an entangled ion; both are schematics. |
 
 ## Surface-electrode trap {#sec-trap}
 
@@ -73,6 +78,30 @@ micrometres (up to a few hundred micrometres in some designs) and the spacing is
 a few micrometres to a few tens of micrometres; the scene is enlarged so that
 the Bloch spheres and their labels do not overlap.
 
+## Scale and the number of qubits {#sec-scale}
+
+In a real laboratory the apparatus does not get bigger when a circuit uses more
+qubits. Two ions and sixteen ions are loaded into the same chip and the same
+vacuum chamber. The whole sixteen-ion chain is typically tens to a few hundred
+micrometres long, far smaller than the centimetre-scale chamber, coils, optical
+table and objective; for a fixed axial potential the ions even sit slightly
+closer together as the chain grows. What changes with the experiment is the
+set of electrode voltages and the addressing beams, not the vessel around them.
+
+The viewer keeps the ion spacing and the Bloch spheres at a constant schematic
+size (`SPACING = 3`) so they stay readable. To avoid turning the whole
+laboratory into a huge empty arena for sixteen qubits, only the parts that
+physically run along the chain stretch along X: the chip, the ceramic carrier,
+the electrodes, the addressing rail, the Raman beam and the chamber/coil length.
+The transverse dimensions stay fixed: the chamber half-width on Z
+(`CHAMBER_HALF_Z = 5`), the coil half-width on Z (`6.8`), the table depth
+(`21.6`), the beam launcher and mirror just beyond the chamber ends
+(`beamDistance`), and the readout objective at `READOUT_DISTANCE = 6.8` on -Z.
+For two qubits the stretched chamber and coil are circular again and the default
+view is unchanged; for sixteen qubits they become long racetrack shapes around
+a narrow table, and the readout objective stays next to the chamber instead of
+moving far away.
+
 ## Vacuum and magnetic field {#sec-vacuum}
 
 Trapped ions are kept in an ultra-high-vacuum chamber so that collisions with
@@ -82,21 +111,28 @@ bolted viewports for laser access and fluorescence collection, and vacuum pumps
 such as ion pumps. The viewer shows a cutaway octagonal flange with bolted
 viewport ports and their copper seal rings, a bolted tee port with a finned ion
 pump and its high-voltage feedthrough, and four support posts down to the
-optical table. The cutaway and the open top and bottom are conventions to keep
-the trap visible, not a literal chamber wall.
+optical table. The flange is stretched along the trap axis to enclose the
+schematic chip while its Z half-width stays fixed (see
+[Scale and the number of qubits](#sec-scale)). The cutaway and the open top and
+bottom are conventions to keep the trap visible, not a literal chamber wall.
 
 The static magnetic field that defines the quantisation axis is a few gauss and
 is set by coils outside the chamber. Real experiments usually have several
 independent coil pairs to compensate stray fields and to orient the axis. The
 viewer shows one pair of wound coils above and below the trap with a vertical
 field, with the upper coil raised slightly so it does not hide the chain; the
-inspector card and this page mark that choice as a schematic. In many surface-electrode experiments the quantisation axis is
-instead parallel to the chip surface, aligned with the Raman beams.
+windings are stretched along X with the chamber while their Z half-width stays
+fixed. The inspector card and this page mark that choice as a schematic. In
+many surface-electrode experiments the quantisation axis is instead parallel to
+the chip surface, aligned with the Raman beams.
 
 ## Optical table, fiber and stands {#sec-optics-mechanics}
 
 The optical table is drawn as a dark anodised breadboard with a grid of threaded
 holes, a finished rim and four vibration-isolation legs down to a dark floor.
+It is rectangular: its length along X grows with the schematic chain, while its
+depth on Z stays fixed, so the foreground does not fill with empty terrain as
+more qubits are added.
 The collimator, the mirror and the readout objective sit on stands with a bolted
 base plate, a black post holder with a setscrew, a stainless-steel post and the
 clamp under the optic. The fiber collimator is detailed with its connector and a
@@ -131,9 +167,10 @@ lens sits inside the vacuum chamber above the trap and feeds a fibre array and
 PMTs; other setups collect through a viewport from above or from the side.
 
 The viewer puts the objective on the -Z side of the chain, outside the chamber
-cutaway, with its front element facing the ions. During the measurement animation
-the photons travel from the $\lvert 1\rangle$ ions to the objective along that
-axis. The readout beam is drawn as the global beam in a neutral warm white; the
+cutaway, with its front element facing the ions at a fixed working distance
+(`READOUT_DISTANCE`) independent of the chain length. During the measurement
+animation the photons travel from the $\lvert 1\rangle$ ions to the objective
+along that axis. The readout beam is drawn as the global beam in a neutral warm white; the
 real wavelength and beam path depend on the ion species.
 
 ## Two-qubit gates and phonons {#sec-phonons}
@@ -143,8 +180,50 @@ whole chain. The modes have frequencies in the range of roughly 0.1–10 MHz and
 are driven by bichromatic laser fields near the red and blue motional sidebands.
 The resulting motion is tiny (nanometres), and the coupling is not confined to
 the space between the two target ions: intermediate ions participate through the
-same modes. The bus tube, the visible jiggle (`JIGGLE_STRONG` and `JIGGLE_FAINT`)
-and the wave rings are visual aids, labelled as schematic in the inspector.
+same modes. The bus tube, the axial standing-wave oscillation, the visible jiggle
+(`JIGGLE_STRONG` and `JIGGLE_FAINT`) and the wave rings are visual aids, labelled
+as schematic in the inspector.
+
+## Timing, phase and decoherence cues {#sec-timing-cues}
+
+The JSON contract does not carry durations, purity or crosstalk, so the viewer
+derives these cues from fields it already has. They are didactic and marked as
+such in the panels and cards:
+
+- **Durations.** `GATE_DURATION_US` gives order-of-magnitude durations: GPI2
+  20 µs, GPI 40 µs, MS/ZZ 60 µs for a quarter-turn angle (scaled by `angle`,
+  with a minimum of a quarter turn), and VirtualZ 0 µs. The step panel shows the
+  physical duration and the accumulated circuit time; the pulse animation and
+  the time bar follow the same proportions scaled by the **Time** selector
+  (`TIME_SCALES`), which changes only playback speed.
+- **Purity.** For each qubit the reduced Bloch vector has length `r`; the panel
+  shows the purity `(1 + r²) / 2`, and the shader fades the vector, tip and angle
+  sweeps as `r` shrinks.
+- **Decoherence.** The clay tint combines the `inactivity` count of the JSON
+  with the physical idle time accumulated from gate durations, as
+  `1 − exp(−(inactivity / DECOHERENCE_IDLE_STEPS + idleUs / DECOHERENCE_IDLE_US))`,
+  capped at `0.88`. Both constants are exaggerated on purpose.
+- **Crosstalk.** A neighbour's estimated drive decays exponentially with its
+  distance to the addressed ion (`CROSSTALK_RANGE = 1.7`,
+  `CROSSTALK_STRENGTH = 0.32`); it appears as a faint warm shell and in the step
+  table, never as a change of the state vector.
+- **Phase and VirtualZ.** GPI and GPI2 expose the phase already present in
+  `phases` as an equatorial axis through the sphere and a focus spot. VirtualZ
+  turns a faint ring marker from the previous `virtual_z` value to the new one.
+- **Trap zones.** Long chains are split into four-ion DC electrode zones
+  (`TRAP_ZONE_SIZE = 4`) by dark seams, matching the way real segmented traps
+  control a chain region by region.
+- **Optics cues.** The collimator carries an AOM housing, an indicator and a
+  shutter blade that move with the global beam; a faint collection cone shows
+  the objective solid angle during readout; faint arrows along the chain mark
+  the quantisation axis and the Raman polarisation.
+- **Readout model.** The measurement panel reports the sampled bitstring
+  histogram and, per ion, the mean fluorescence photons
+  `DARK_PHOTONS + (BRIGHT_PHOTONS − DARK_PHOTONS)·p`, a detection threshold
+  `PHOTON_THRESHOLD` and a confidence equal to the normalised distance from the
+  mean to the threshold. The 3D glow and photon stream are proportional to the
+  sampled `p(|1⟩)`, not just the most likely bitstring. These photon numbers are
+  didactic, not a calibration.
 
 ## Sources {#sec-sources}
 

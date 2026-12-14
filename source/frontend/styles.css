@@ -88,6 +88,12 @@
   select { cursor: pointer; max-width: 280px; }
   input[type=range] { flex: 1; min-width: 160px; accent-color: var(--accent); }
   .step-label { color: var(--muted); min-width: 96px; text-align: right; }
+  .time-ctl { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+  .time-ctl select { max-width: 78px; padding: 5px 7px; font-size: 12px; }
+  .gate-time { display: inline-flex; align-items: center; gap: 7px; min-width: 184px; }
+  .gate-time-track { flex: 1; height: 7px; border-radius: 4px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+  .gate-time-track > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 80ms linear; }
+  .gate-time-label { min-width: 86px; text-align: right; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
   main { flex: 1; display: grid; grid-template-columns: calc(260px * var(--ui-zoom)) 1fr calc(300px * var(--ui-zoom)); min-height: 0; }
   @media (max-width: 1120px) { main { grid-template-columns: 1fr calc(300px * var(--ui-zoom)); } .aside-left { display: none; } }
   @media (max-width: 860px) { main { grid-template-columns: 1fr; } .aside-right { display: none; } }
@@ -204,11 +210,12 @@
   .op-badge.op-vz { background: #2e3033; }
   .op-detail { color: var(--muted); font-size: 11px; margin: 0 0 10px; }
   .qchip { display: inline-block; background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; margin-right: 4px; font-variant-numeric: tabular-nums; }
-  .qubits { margin-top: 10px; font-size: 11px; }
-  .qubits th { color: var(--muted); font-weight: 600; text-align: right; padding: 0 0 4px; }
-  .qubits th:first-child { text-align: left; }
-  .qubits td { text-align: right; padding: 2px 0; font-variant-numeric: tabular-nums; }
-  .qubits td:first-child { text-align: left; color: var(--text); }
+  .qubits-scroll { margin-top: 10px; overflow-x: auto; }
+  .qubits { font-size: 11px; min-width: 440px; border-collapse: collapse; }
+  .qubits th { color: var(--muted); font-weight: 600; text-align: right; padding: 0 0 4px 8px; white-space: nowrap; }
+  .qubits th:first-child { text-align: left; padding-left: 0; }
+  .qubits td { text-align: right; padding: 2px 0 2px 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .qubits td:first-child { text-align: left; padding-left: 0; color: var(--text); }
   .hint { color: var(--muted); font-size: 12px; margin-top: 10px; }
   .drop { outline: 2px dashed var(--accent); outline-offset: -8px; }
   .error { color: var(--x); font-size: 13px; padding: 0 20px; }
@@ -261,6 +268,9 @@
   .measure-stat b { font-size: 14px; font-variant-numeric: tabular-nums; }
   math { font-size: 1.06em; }
   .measure-panel .close { float: right; padding: 2px 8px; }
+  .measure-section-title { color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; margin: 7px 0 4px; }
+  .measure-histogram { margin-bottom: 4px; }
+  .measure-threshold { display: flex; gap: 8px; margin-top: 8px; }
   .measure-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
   .measure-row .bits { font-family: ui-monospace, monospace; letter-spacing: 1px; }
   .measure-row .bar { flex: 1; height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; }
