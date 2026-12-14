@@ -102,7 +102,7 @@ void main() {
     }
 
     vec3 baseColor = uLaserColor * glow;
-    vec3 coreColor = vec3(1.0, 0.8, 0.8) * pow(glow * CORE_INTENSITY, 2.0);
+    vec3 coreColor = vec3(1.0, 0.97, 0.92) * pow(glow * CORE_INTENSITY, 2.0);
 
     vec3 finalColor = (baseColor + coreColor) * intensity * uLaserGain;
 

@@ -59,6 +59,7 @@ book:
       chapters:
         - docs/frontend/architecture.qmd
         - docs/frontend/viewer.qmd
+        - docs/frontend/apparatus.qmd
         - docs/frontend/qollab.qmd
     - part: "Development"
       chapters:

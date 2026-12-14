@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="description" content="An educational visualiser of trapped-ion quantum computers: native gates, Bloch spheres and noise, step by step." />
 <meta name="color-scheme" content="dark" />
-<meta name="theme-color" content="#121016" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23121016'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23f05291' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f1ebef'/%3E%3C/svg%3E" />
+<meta name="theme-color" content="#0e0f11" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230e0f11'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23d9d5cc' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f3f0e9'/%3E%3C/svg%3E" />
 <title>QViz Trapped Ions</title>
 <script>
   // The language chosen in the viewer, applied before the modules are evaluated.
@@ -46,6 +46,15 @@
     <input type="number" id="shots" min="1" max="100000" step="1" value="1024" title="shots" data-i18n-title="shotsTitle" />
     <button type="button" id="shotsUp" aria-label="+">+</button>
   </div>
+  <label class="time-ctl" title="Velocidad de la animación" data-i18n-title="timeScaleTitle">
+    <span data-i18n="timeScale">Tiempo</span>
+    <select id="timeScale" aria-label="Escala de tiempo">
+      <option value="0.25">0.25×</option>
+      <option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option>
+      <option value="2">2×</option>
+    </select>
+  </label>
   <button id="viewToggle" class="view-toggle" type="button" aria-expanded="false" aria-controls="viewPanel" aria-haspopup="true">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.5 1.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0M6 5.5l-4.535-.442A.531.531 0 0 1 1.531 4H14.47a.531.531 0 0 1 .066 1.058L10 5.5V9l.452 6.42a.535.535 0 0 1-1.053.174L8.243 9.97c-.064-.252-.422-.252-.486 0l-1.156 5.624a.535.535 0 0 1-1.053-.174L6 9z"/></svg>
     <span id="viewToggleText">Vista y accesibilidad</span>
@@ -86,6 +95,12 @@
   </aside>
   <section class="stage-wrap">
     <div id="stage"></div>
+    <aside class="part-card" id="partCard" aria-live="polite" hidden>
+      <button class="part-close" id="partClose" type="button">&times;</button>
+      <p class="part-kicker" id="partKicker">Componente de la escena</p>
+      <h2 id="partName"></h2>
+      <p id="partDetail"></p>
+    </aside>
     <div class="measure-panel hidden" id="measurePanel"></div>
     <legend>
       <span><i style="background:var(--ax)"></i>x</span>
@@ -159,6 +174,10 @@
   <button id="play" class="primary">Play</button>
   <button id="next" title="Paso siguiente" data-i18n-title="nextTitle">&rarr;</button>
   <input type="range" id="slider" min="0" max="0" value="0" />
+  <div class="gate-time" title="Duración física del pulso" data-i18n-title="gateTimeTitle">
+    <div class="gate-time-track"><span id="gateTimeFill"></span></div>
+    <span class="gate-time-label" id="gateTimeLabel">0 µs</span>
+  </div>
   <span class="step-label" id="stepLabel">paso 0 / 0</span>
 </div>
 

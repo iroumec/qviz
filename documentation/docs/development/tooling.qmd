@@ -34,6 +34,7 @@ smaller files: `resources/make/Makefile.git` for the branch workflow and
 | `make qollab` | Builds `qollab/`, the JS project to upload to Qollab. |
 | `make server` | Serves the viewer at `http://localhost:8000` with compiling and measuring in Python (`PORT=9000` changes the port). It generates `out/` on the first run. |
 | `make open` | Like `server`, and also opens the browser. |
+| `make close` | Stops the local server listening on `PORT` (`8000` by default), even if it was left running in another terminal. |
 | `make resume` | Shows the branch, the last commits, the unpushed changes and the pending list of `documentation/internal/memory.md`. |
 
 ### Diagrams {.unnumbered}

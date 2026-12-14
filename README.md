@@ -41,6 +41,7 @@ make venv && make install   # Python 3.12 or newer
 make install-js             # ESLint (Node.js 20.19+ and pnpm via corepack)
 make server                 # http://localhost:8000
 make open                   # the same, and opens the browser
+make close                  # stops the server listening on port 8000
 ```
 
 `make server` generates `out/` on the first run and compiles and measures with
