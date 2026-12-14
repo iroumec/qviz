@@ -4,8 +4,9 @@ VENV := .venv
 PY := $(VENV)/bin/python
 PNPM ?= corepack pnpm
 PUML_DIR := documentation/diagrams
+PORT ?= 8000
 
-.PHONY: venv install install-js test coverage lint lint-js audit-js demo outputs qollab verify server open resume render-puml install-plantuml
+.PHONY: venv install install-js test coverage lint lint-js audit-js demo outputs qollab verify server open close resume render-puml install-plantuml
 
 ## venv: create the virtual environment (Python 3.12+).
 venv:
@@ -85,11 +86,25 @@ render-puml:
 ## server: serve the viewer locally with compile and measure in Python (PORT=9000).
 # The example circuits are generated on the first run, so that a fresh clone works.
 server: out/manifest.json
-	$(PY) resources/scripts/server.py $(if $(PORT),--port $(PORT))
+	$(PY) resources/scripts/server.py --port $(PORT)
 
 ## open: like server, and opens the browser.
 open: out/manifest.json
-	$(PY) resources/scripts/server.py $(if $(PORT),--port $(PORT)) --open
+	$(PY) resources/scripts/server.py --port $(PORT) --open
+
+## close: stop the local server listening on PORT (8000 by default).
+close:
+	@if ! command -v lsof >/dev/null 2>&1; then \
+		echo "lsof is not installed: cannot find the server on port $(PORT)."; \
+		exit 1; \
+	fi; \
+	pids=$$(lsof -ti tcp:$(PORT) -sTCP:LISTEN 2>/dev/null || true); \
+	if [ -z "$$pids" ]; then \
+		echo "No QViz server is listening on port $(PORT)."; \
+	else \
+		kill $$pids; \
+		echo "Stopped the QViz server on port $(PORT)."; \
+	fi
 
 out/manifest.json: resources/scripts/generate_outputs.py
 	$(PY) resources/scripts/generate_outputs.py

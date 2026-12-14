@@ -60,7 +60,8 @@ bolts, a body with a focusing ring, a front barrel and a glass aperture, built b
 from a **rail** above the chain, which is held by a post at each end. One head
 per ion is a simplification of the viewer: a real trapped-ion setup usually
 shapes and steers the addressing beams with shared AOMs or AODs outside the
-chamber. The physical choices of the scene are collected on
+chamber. The colours of the beams are a visual code, not a map of wavelengths;
+the physical choices of the scene are collected on
 [The apparatus and its sources](apparatus.qmd).
 
 A beam is **dark by default**. It is fired only for the target ions of a native
@@ -125,11 +126,12 @@ The ions are held by a microfabricated **surface-electrode chip** below the
 chain (`source/frontend/js/trap.js`):
 
 - A dark **silicon substrate** with a central grounded strip carries the
-  electrode layer. It is mounted on a dark ceramic **carrier** with gold bond
-  pads and wire bonds, and the carrier sits on a **copper block** over the
-  optical table. This is the five-wire geometry of a real surface-electrode
-  trap: two continuous RF rails flank the central channel and two rows of
-  segmented DC control electrodes sit outside them.
+  electrode layer. It is mounted on a dark ceramic **carrier** with individual
+  gold bond pads, thin gold bus traces and wire bonds from the chip edge, and
+  the carrier sits on a **copper block** over the optical table, held by four
+  socket-head screws on the carrier corners. This is the five-wire geometry of
+  a real surface-electrode trap: two continuous RF rails flank the central
+  channel and two rows of segmented DC control electrodes sit outside them.
 - The **radio-frequency rails** run along the trapping channel. Their voltage
   creates the dynamic potential that confines the ions at a fixed height above
   the chip surface.
@@ -159,9 +161,12 @@ At the height of the chain there is a second layer of optics
   between the two ions of a two-qubit gate it glows muted sand and pulses, with
   wave rings travelling along the segment.
 - The **side optics** sit beyond the chamber ports, each on a stand down to the
-  optical table. The **fibre collimator** launches the global beam along the
-  chain, and the **kinematic mirror** at the opposite end retro-reflects it to
-  form the counter-propagating pair; the mirror has a chamfered front cell, a
+  optical table: a bolted base plate with two socket-head bolts, a black post
+  holder with a knurled collar and a setscrew, a stainless-steel post and the
+  clamp under the optic. The **fibre collimator** launches the global beam along
+  the chain and has a rear fiber connector with a fiber cable falling to the
+  table; the **kinematic mirror** at the opposite end retro-reflects the beam to
+  form the counter-propagating pair. The mirror has a chamfered front cell, a
   steel ring around the reflective face, a ribbed back plate and three knurled
   thumbscrew adjusters around a central lock screw. The **readout objective** is
   on an axis perpendicular to the chain (on the -Z side), so it can collect the
@@ -183,22 +188,34 @@ step 0.
 The scene is set around an ultra-high-vacuum chamber on an optical table
 (`source/frontend/js/environment.js`):
 
-- A dark anodised **optical breadboard** with a grid of threaded holes sits
-  below everything and carries the chamber and optics.
+- A dark anodised **optical breadboard** with a grid of threaded holes, a
+  finished anodised rim and four **vibration-isolation legs** sits over a dark
+  laboratory floor and carries the chamber and optics.
 - The **vacuum chamber** is shown as a cutaway: an octagonal stainless-steel CF
-  flange with bolted viewport ports and smoked glass windows on the four compass
-  sides, held by four posts down to the table. The cutaway leaves the trap and
-  the path of the beams visible; a real chamber is a closed ultra-high-vacuum
-  vessel with CF flanges, viewports and pumps.
-- A symmetric pair of **muted bronze magnetic-field coils** sits above and below
-  the trap, outside the chamber, on two steel posts placed to frame the default
-  view. They represent the static field that defines the quantisation axis; a
-  real laboratory usually has several coil pairs around the chamber and the
-  field is often parallel to the chip surface. The scene shows one vertical pair
-  as a schematic.
+  flange with sixteen bolts and washers, a thin copper gasket seam, and four
+  bolted viewport ports on the compass sides, each with a dark bore, a smoked
+  glass window, a copper seal ring and eight bolts. Four support posts with
+  feet, collars and bolts hold it over the table. The cutaway leaves the trap
+  and the path of the beams visible; a real chamber is a closed
+  ultra-high-vacuum vessel with CF flanges, viewports and pumps.
+- An **ion pump** hangs from a bolted tee on a diagonal port on the left side of
+  the chamber:
+  a blank outer flange, a vertical branch and flange, a finned pump body with
+  magnet collars, a ceramic high-voltage feedthrough and a cable down to the
+  table. In a real chamber an ion pump keeps the ultra-high vacuum.
+- A pair of **muted bronze magnetic-field coils**, each a sixteen-turn winding
+  pack on a dark former with bobbin flanges, sits above and below the trap,
+  outside the chamber, on two steel posts with base plates, caps, brackets and
+  bolts placed to frame the default view. The upper coil sits higher than the
+  lower one so the chain stays visible from above. They represent the static
+  field that defines the quantisation axis; a real laboratory usually has
+  several coil pairs around the chamber and the field is often parallel to the
+  chip surface. The scene shows one vertical pair as a schematic.
 - Every vertical laser is born from a detailed **laser head** above the ion (see
   the laser paragraph above).
-- **Fog** (`FogExp2`) and a neutral ambient light give the chamber its depth.
+- **Fog** (`FogExp2`), a neutral ambient light, a warm accent light under the
+  trap and a cool rim light from behind give the chamber its depth and separate
+  the metal edges from the dark room.
 
 ## The interface {.unnumbered}
 
@@ -345,6 +362,7 @@ files can be read.
 make outputs           # optional: `make server` generates out/ if it is missing
 make server            # or: make server PORT=9000
 make open              # like server, but also opens the browser
+make close             # stops the server on PORT (8000 by default)
 # then open http://localhost:8000/source/frontend/index.html
 ```
 
@@ -450,8 +468,10 @@ is the quickest way to learn what a trapped-ion quantum computer is made of: the
 ions and their Bloch spheres, the laser heads and their beams, the trap chip
 with its substrate, RF rails and DC control electrodes, its carrier and mount,
 the magnetic-field coils and their posts, the vacuum chamber and its viewports,
-the optical table, the fibre collimator, the readout objective and the mirror,
-the phonon bus and its waves.
+the ion pump, the optical table and the laboratory floor, the fibre collimator,
+the readout objective and the mirror, the optics stands, the phonon bus and its
+waves. The complete catalogue, with what each object means and its sources, is
+on [The apparatus and its sources](apparatus.qmd).
 
 The name follows the language of the page (Spanish or English), and the parts of
 one ion carry its label (*Ion q₁*, *Laser head for q₁*). The card is closed with
@@ -641,10 +661,10 @@ holds the style, and the script starts at `source/frontend/js/main.js`.
 | `js/three-addons.js` | Loads the three.js addons, with a fallback. |
 | `js/laser.js` | Loads the laser model, and builds the volumetric beams and their colour. |
 | `js/phonon.js` | Builds the phonon bus, and runs the jiggle and the synchronized halo of a two-qubit gate. |
-| `js/trap.js` | Builds the surface-electrode trap chip (substrate, ground strip, RF rails, segmented DC electrodes, carrier, wire bonds and copper mount) and lights the target electrodes. |
-| `js/horizontal.js` | Builds the horizontal layer (the global beam, the phonon guide rail, the fibre collimator, the mirror and the readout objective) and animates it, including the intro pulse. |
+| `js/trap.js` | Builds the surface-electrode trap chip (substrate, ground strip, RF rails, segmented DC electrodes, carrier, gold pads and traces, wire bonds, screws and copper mount) and lights the target electrodes. |
+| `js/horizontal.js` | Builds the horizontal layer (the global beam, the phonon guide rail, the fibre collimator with its cable, the mirror, the readout objective and their stands) and animates it, including the intro pulse. |
 | `js/measurement.js` | Runs the state-dependent fluorescence animation (readout beam, flares, photons to the objective and state badges). |
-| `js/environment.js` | Builds the vacuum chamber cutaway, the optical breadboard and the magnetic-field coils, and sets the fog and lights. |
+| `js/environment.js` | Builds the vacuum chamber cutaway, the ion pump, the optical breadboard with its holes and isolation legs, the floor, the wound magnetic-field coils and posts, and sets the fog and lights. |
 | `js/scene.js` | The scene, the camera, the render loop and the frame-rate counter. |
 | `js/panels.js` | The panels (probabilities, simulation details, step details), the fidelity and the measurement. |
 | `js/data.js` | Loads a visualization and moves through its steps. |

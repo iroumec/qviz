@@ -115,6 +115,7 @@ make resume        # rama, commits, cambios sin subir y los pendientes de docume
 make outputs       # genera out/ con los circuitos de ejemplo (make server lo hace si falta)
 make server        # el visor en http://localhost:8000 con compilar y medir en Python, sin Qollab (PORT=9000)
 make open          # como server, pero además abre el navegador
+make close         # cierra el servidor que escucha en PORT (8000 por defecto)
 ```
 
 (Se crean en M0. Hasta entonces, `python -m pytest`.)

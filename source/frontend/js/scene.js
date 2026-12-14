@@ -554,11 +554,18 @@ export async function initThree() {
   directionalLight.position.set(5, 12, 7);
   state.three.scene.add(directionalLight);
 
+  // A cool rim light from behind separates the metal edges from the dark room.
+  const rimLight = new THREE.DirectionalLight(0xc8d0da, 0.45);
+  rimLight.position.set(-9, 7, -10);
+  state.three.scene.add(rimLight);
+
   state.laser.movingLight = new THREE.PointLight(0xffffff, 14.0, 20);
   state.three.scene.add(state.laser.movingLight);
 
   // The lights that the brightness of the view scales, with their base values.
-  state.three.lights = [...chamberLights, directionalLight, state.laser.movingLight];
+  state.three.lights = [
+    ...chamberLights, directionalLight, rimLight, state.laser.movingLight,
+  ];
   for (const light of state.three.lights) light.userData.base = light.intensity;
   applyViewToScene();
 

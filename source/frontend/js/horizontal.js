@@ -128,6 +128,25 @@ function createBeamLauncher() {
   collar.rotation.x = Math.PI / 2;
   collar.position.y = -0.5;
 
+  // The fiber jacket leaves the rear connector and falls to the table.
+  add(alongX(new THREE.CylinderGeometry(0.075, 0.1, 0.2, 16)), materials.graphite, -1.2);
+  const cableCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-1.3, 0, 0),
+    new THREE.Vector3(-1.7, -0.18, 0.1),
+    new THREE.Vector3(-1.95, -1.35, 0.36),
+    new THREE.Vector3(-1.9, -2.92, 0.56),
+    new THREE.Vector3(-1.55, TABLE_TOP + 0.07, 0.68),
+    new THREE.Vector3(-0.75, TABLE_TOP + 0.06, 0.82),
+    new THREE.Vector3(-0.1, TABLE_TOP + 0.06, 0.98),
+  ]);
+  const cable = new THREE.Mesh(
+    new THREE.TubeGeometry(cableCurve, 48, 0.048, 8, false),
+    new THREE.MeshStandardMaterial({
+      color: 0x62594a, metalness: 0.12, roughness: 0.64,
+    })
+  );
+  group.add(cable);
+
   return group;
 }
 
@@ -187,6 +206,65 @@ function createReadoutLens() {
   const collar = add(new THREE.TorusGeometry(0.23, 0.035, 10, 24), materials.steel, 0);
   collar.rotation.x = Math.PI / 2;
   collar.position.y = -0.82;
+
+  return group;
+}
+
+/**
+ * An optics stand down to the optical table: a bolted base plate, a black post
+ * holder with a setscrew, a stainless-steel post and the clamp that grips the
+ * optic. `topY` is the bottom of the optic clamp in world coordinates.
+ */
+function createOpticStand(topY) {
+  const group = new THREE.Group();
+  const black = new THREE.MeshStandardMaterial({
+    color: 0x1c1e21, metalness: 0.62, roughness: 0.42,
+  });
+  const steel = new THREE.MeshStandardMaterial({
+    color: 0x8e9195, metalness: 0.92, roughness: 0.24,
+  });
+  const darkSteel = new THREE.MeshStandardMaterial({
+    color: 0x34373b, metalness: 0.85, roughness: 0.34,
+  });
+
+  // Base plate on the breadboard, with two socket-head bolts.
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.08, 24), black);
+  base.position.y = TABLE_TOP + 0.04;
+  group.add(base);
+  const boltGeometry = new THREE.CylinderGeometry(0.07, 0.07, 0.06, 6);
+  for (const side of [-1, 1]) {
+    const bolt = new THREE.Mesh(boltGeometry, darkSteel);
+    bolt.position.set(side * 0.28, TABLE_TOP + 0.095, 0);
+    group.add(bolt);
+  }
+
+  // Black post holder with its knurled collar and setscrew.
+  const holderBottom = TABLE_TOP + 0.08;
+  const holderHeight = 1.0;
+  const holderTop = holderBottom + holderHeight;
+  const holder = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.25, 0.27, holderHeight, 20), black
+  );
+  holder.position.y = (holderBottom + holderTop) / 2;
+  group.add(holder);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.265, 0.035, 10, 24), darkSteel);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = holderTop - 0.08;
+  group.add(collar);
+  const setscrew = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 8), darkSteel);
+  setscrew.rotation.z = Math.PI / 2;
+  setscrew.position.set(0.26, holderTop - 0.18, 0);
+  group.add(setscrew);
+
+  // Stainless post from the holder up into the clamp of the optic.
+  const postBottom = holderTop - 0.05;
+  const postTop = topY + 0.1;
+  const postHeight = Math.max(0.2, postTop - postBottom);
+  const post = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.145, 0.145, postHeight, 16), steel
+  );
+  post.position.y = (postBottom + postTop) / 2;
+  group.add(post);
 
   return group;
 }
@@ -339,12 +417,15 @@ export function createHorizontalLayer(n) {
   group.add(lens);
   markPart(lens, "readoutLens");
 
-  // The optics rest on stands down to the optical table.
-  const standMaterial = new THREE.MeshStandardMaterial({ color: 0x1e2023, metalness: 0.7, roughness: 0.4 });
-  const standGeometry = new THREE.CylinderGeometry(0.18, 0.24, -TABLE_TOP, 12);
-  for (const [x, z] of [[-distance, 0], [distance, 0], [0, -distance]]) {
-    const stand = new THREE.Mesh(standGeometry, standMaterial);
-    stand.position.set(x, TABLE_TOP / 2, z);
+  // The optics rest on stands down to the optical table, each clamped below
+  // the body of its optic.
+  for (const [x, z, topY] of [
+    [-distance, 0, -0.82],
+    [distance, 0, -1.105],
+    [0, -distance, -1.25],
+  ]) {
+    const stand = createOpticStand(topY);
+    stand.position.set(x, 0, z);
     group.add(stand);
     markPart(stand, "stand");
   }

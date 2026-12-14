@@ -80,3 +80,17 @@ def test_every_local_image_of_the_documentation_exists():
             if not (path.parent / source).resolve().exists():
                 missing.append(f"{path.relative_to(_ROOT)} -> {source}")
     assert not missing, "\n".join(sorted(missing))
+
+
+def test_every_scene_component_is_documented_in_the_apparatus_catalogue():
+    source = (_ROOT / "source" / "frontend" / "js" / "components.js").read_text(
+        encoding="utf-8"
+    )
+    # Top-level ids of COMPONENTS are the only keys indented by two spaces.
+    ids = re.findall(r"^  ([A-Za-z][A-Za-z0-9]*): \{$", source, re.MULTILINE)
+    assert ids, "no component ids were found in components.js"
+    catalogue = (_DOCS / "docs" / "frontend" / "apparatus.qmd").read_text(
+        encoding="utf-8"
+    )
+    missing = [part for part in ids if f"(`{part}`)" not in catalogue]
+    assert not missing, f"undocumented scene components: {missing}"

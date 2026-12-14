@@ -11,21 +11,31 @@ export const COMPONENTS = {
   table: {
     es: {
       name: "Mesa óptica",
-      detail: "Base rígida con agujeros roscados donde se montan la cámara de vacío, las bobinas y la óptica; aísla el experimento de las vibraciones.",
+      detail: "Base rígida con agujeros roscados donde se montan la cámara de vacío, las bobinas y la óptica; las patas aislantes la separan del piso y absorben las vibraciones.",
     },
     en: {
       name: "Optical table",
-      detail: "A rigid breadboard with threaded holes that carries the vacuum chamber, the coils and the optics. It isolates the experiment from vibrations.",
+      detail: "A rigid breadboard with threaded holes that carries the vacuum chamber, the coils and the optics; its isolation legs separate it from the floor and damp vibrations.",
+    },
+  },
+  floor: {
+    es: {
+      name: "Piso del laboratorio",
+      detail: "Superficie neutra donde apoyan las patas aislantes de la mesa; es el fondo del cuarto y da escala y profundidad a la escena.",
+    },
+    en: {
+      name: "Laboratory floor",
+      detail: "A neutral surface where the isolation legs of the table rest; it is the backdrop of the room and gives the scene scale and depth.",
     },
   },
   coil: {
     es: {
       name: "Bobinas de campo magnético",
-      detail: "Par de bobinas de cobre fuera de la cámara que genera el campo estático (unos pocos gauss) que fija el eje de cuantización; el visor usa un solo par vertical como esquema (en un laboratorio hay varios pares y el campo suele ir paralelo al chip).",
+      detail: "Par de bobinas de cobre devanadas sobre un carrete fuera de la cámara que genera el campo estático (unos pocos gauss) que fija el eje de cuantización; el visor usa un solo par vertical como esquema (en un laboratorio hay varios pares y el campo suele ir paralelo al chip).",
     },
     en: {
       name: "Magnetic field coils",
-      detail: "A pair of copper coils outside the chamber that produces the static field (a few gauss) that sets the quantisation axis; the viewer shows one vertical pair as a schematic (a real lab has several pairs, and the field usually runs parallel to the chip surface).",
+      detail: "A pair of copper coils wound on a former outside the chamber that produces the static field (a few gauss) that sets the quantisation axis; the viewer shows one vertical pair as a schematic (a real lab has several pairs, and the field usually runs parallel to the chip surface).",
     },
   },
   post: {
@@ -41,21 +51,31 @@ export const COMPONENTS = {
   viewport: {
     es: {
       name: "Cámara de vacío (corte)",
-      detail: "Brida octogonal de acero inoxidable con puertos abridados y ventanas de vidrio de la cámara de ultraalto vacío, sostenida por postes sobre la mesa. Se muestra como corte para dejar ver la trampa; las ópticas y los haces entran por las ventanas.",
+      detail: "Brida octogonal de acero inoxidable con puertos abridados, juntas de cobre y ventanas de vidrio de la cámara de ultraalto vacío, sostenida por postes sobre la mesa. Se muestra como corte para dejar ver la trampa; las ópticas y los haces entran por las ventanas.",
     },
     en: {
       name: "Vacuum chamber (cutaway)",
-      detail: "An octagonal stainless-steel flange with bolted ports and glass viewports of the ultra-high-vacuum chamber, held by posts on the table. It is shown as a cutaway so the trap stays visible; the optics and beams pass through the windows.",
+      detail: "An octagonal stainless-steel flange with bolted ports, copper gaskets and glass viewports of the ultra-high-vacuum chamber, held by posts on the table. It is shown as a cutaway so the trap stays visible; the optics and beams pass through the windows.",
+    },
+  },
+  ionPump: {
+    es: {
+      name: "Bomba iónica de vacío",
+      detail: "Mantiene el ultraalto vacío de la cámara: un campo eléctrico y otro magnético atrapan electrones que ionizan el gas residual y lo implantan en las paredes. Cuelga de un puerto en T de la cámara; las aletas disipan el calor.",
+    },
+    en: {
+      name: "Ion pump",
+      detail: "It keeps the chamber under ultra-high vacuum: electric and magnetic fields trap electrons that ionise residual gas and bury it in the walls. It hangs from a tee port of the chamber; the fins dissipate heat.",
     },
   },
   beamLauncher: {
     es: {
       name: "Colimador de fibra",
-      detail: "Acopla el haz Raman global desde una fibra óptica y lo lanza a través de la ventana de la cámara, a lo largo de la cadena.",
+      detail: "Acopla el haz Raman global desde una fibra óptica (el cable sale por el conector trasero) y lo lanza a través de la ventana de la cámara, a lo largo de la cadena.",
     },
     en: {
       name: "Fiber collimator",
-      detail: "It couples the global Raman beam from an optical fiber and launches it through the chamber window, along the chain.",
+      detail: "It couples the global Raman beam from an optical fiber (the cable leaves through the rear connector) and launches it through the chamber window, along the chain.",
     },
   },
   laserRail: {
@@ -121,11 +141,11 @@ export const COMPONENTS = {
   trapMount: {
     es: {
       name: "Montaje de la trampa",
-      detail: "Portachip cerámico con bonos de hilo de oro hasta el chip, fijado sobre un bloque de cobre que lo sostiene y lo conecta térmicamente con la mesa.",
+      detail: "Portachip cerámico con pistas y almohadillas de oro, bonos de hilo hasta el chip y tornillos de fijación, sobre un bloque de cobre que lo sostiene y lo conecta térmicamente con la mesa.",
     },
     en: {
       name: "Trap mount",
-      detail: "A ceramic chip carrier with gold wire bonds to the chip, fixed on a copper block that holds it and connects it thermally to the table.",
+      detail: "A ceramic chip carrier with gold traces, bond pads and wire bonds to the chip, held by screws on a copper block that also connects it thermally to the table.",
     },
   },
   raman: {
@@ -181,11 +201,11 @@ export const COMPONENTS = {
   stand: {
     es: {
       name: "Soporte de la óptica",
-      detail: "Sostiene el colimador, el espejo y el objetivo a la altura de la cadena.",
+      detail: "Sostiene el colimador, el espejo y el objetivo a la altura de la cadena: base atornillada a la mesa, portalente negro, poste de acero inoxidable y abrazadera.",
     },
     en: {
       name: "Optics stand",
-      detail: "It holds the collimator, the mirror and the objective at the height of the chain.",
+      detail: "It holds the collimator, the mirror and the objective at the height of the chain: a base bolted to the table, a black post holder, a stainless-steel post and a clamp.",
     },
   },
   bus: {

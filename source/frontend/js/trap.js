@@ -129,20 +129,71 @@ export function createIonTrap(n) {
   group.add(carrier);
   markPart(carrier, "trapMount");
 
+  // Four socket-head screws clamp the carrier corners to the copper mount.
+  const screwMaterial = new THREE.MeshStandardMaterial({
+    color: 0x4a4d52, roughness: 0.3, metalness: 0.9,
+  });
+  const socketMaterial = new THREE.MeshBasicMaterial({ color: 0x08090a });
+  const screwHeadGeometry = new THREE.CylinderGeometry(0.11, 0.11, 0.07, 16);
+  const screwSocketGeometry = new THREE.CylinderGeometry(0.05, 0.05, 0.02, 6);
+  const cornerX = width / 2 + TRAP_CARRIER_MARGIN - 0.28;
+  const cornerZ = TRAP_DEPTH / 2 + TRAP_CARRIER_MARGIN - 0.28;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const head = new THREE.Mesh(screwHeadGeometry, screwMaterial);
+      head.position.set(sx * cornerX, substrateBottom + 0.035, sz * cornerZ);
+      group.add(head);
+      markPart(head, "trapMount");
+      const socket = new THREE.Mesh(screwSocketGeometry, socketMaterial);
+      socket.position.set(sx * cornerX, substrateBottom + 0.072, sz * cornerZ);
+      group.add(socket);
+      markPart(socket, "trapMount");
+    }
+  }
+
+  // Individual gold bond pads on the chip edge and on the carrier, joined by a
+  // thin gold bus trace down each side of the carrier.
   const wireMaterial = new THREE.MeshStandardMaterial({
     color: WIRE_COLOR, roughness: 0.32, metalness: 0.95,
   });
-  const bondStripGeometry = new THREE.BoxGeometry(width - 0.5, 0.025, 0.18);
   const bondZ = TRAP_DEPTH / 2 + 0.44;
+  const chipZ = TRAP_DEPTH / 2 - 0.16;
+  const padSpan = width - 1.2;
+  const wireCount = Math.max(8, Math.floor(padSpan / 0.52));
+  const bondPadGeometry = new THREE.BoxGeometry(0.26, 0.028, 0.26);
+  const carrierPads = new THREE.InstancedMesh(bondPadGeometry, wireMaterial, wireCount * 2);
+  const chipPads = new THREE.InstancedMesh(bondPadGeometry, wireMaterial, wireCount * 2);
+  carrierPads.frustumCulled = false;
+  chipPads.frustumCulled = false;
+  let padIndex = 0;
   for (const side of [-1, 1]) {
-    const strip = new THREE.Mesh(bondStripGeometry, wireMaterial);
-    strip.position.set(0, substrateBottom + 0.0125, side * bondZ);
-    group.add(strip);
-    markPart(strip, "trapMount");
+    for (let i = 0; i < wireCount; i++) {
+      const x = -padSpan / 2 + (i * padSpan) / Math.max(1, wireCount - 1);
+      dummy.position.set(x, substrateBottom + 0.014, side * bondZ);
+      dummy.quaternion.identity();
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      carrierPads.setMatrixAt(padIndex, dummy.matrix);
+      dummy.position.set(x, TRAP_TOP + 0.018, side * chipZ);
+      dummy.updateMatrix();
+      chipPads.setMatrixAt(padIndex, dummy.matrix);
+      padIndex++;
+    }
+    const bus = new THREE.Mesh(
+      new THREE.BoxGeometry(width - 0.7, 0.018, 0.06),
+      wireMaterial
+    );
+    bus.position.set(0, substrateBottom + 0.009, side * (bondZ + 0.18));
+    group.add(bus);
+    markPart(bus, "trapMount");
+  }
+  for (const pads of [carrierPads, chipPads]) {
+    pads.instanceMatrix.needsUpdate = true;
+    group.add(pads);
+    markPart(pads, "trapMount");
   }
 
-  // Gold wire bonds from the chip surface to the carrier pads.
-  const wireCount = Math.max(8, Math.floor((width - 1.2) / 0.52));
+  // Gold wire bonds from the chip edge pads to the carrier pads.
   const wireGeometry = new THREE.CylinderGeometry(0.014, 0.014, 1, 5);
   const wires = new THREE.InstancedMesh(wireGeometry, wireMaterial, wireCount * 2);
   wires.frustumCulled = false;
@@ -151,9 +202,9 @@ export function createIonTrap(n) {
   let wireIndex = 0;
   for (const side of [-1, 1]) {
     for (let i = 0; i < wireCount; i++) {
-      const x = -(width - 1.2) / 2 + (i * (width - 1.2)) / Math.max(1, wireCount - 1);
-      from.set(x, TRAP_TOP + 0.03, side * (TRAP_DEPTH / 2 - 0.12));
-      to.set(x, substrateBottom + 0.02, side * bondZ);
+      const x = -padSpan / 2 + (i * padSpan) / Math.max(1, wireCount - 1);
+      from.set(x, TRAP_TOP + 0.034, side * chipZ);
+      to.set(x, substrateBottom + 0.03, side * bondZ);
       setWireMatrix(dummy, from, to);
       wires.setMatrixAt(wireIndex++, dummy.matrix);
     }

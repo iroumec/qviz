@@ -128,12 +128,12 @@ Each file of the *scene* layer builds one group of objects and exposes a
 | Module | Builds |
 | --- | --- |
 | `laser.js` | The laser heads that hang from a rail, the volumetric beams, and the colour and length of the pulse of each gate. |
-| `trap.js` | The surface-electrode trap: substrate, ground strip, RF rails, segmented DC electrodes, ceramic carrier, wire bonds and copper mount; lights the electrodes of the target ions. |
+| `trap.js` | The surface-electrode trap: substrate, ground strip, RF rails, segmented DC electrodes, ceramic carrier, gold pads and traces, wire bonds, clamping screws and copper mount; lights the electrodes of the target ions. |
 | `phonon.js` | The phonon bus, the jiggle of the ions and the synchronized halo after a two-qubit gate. |
-| `horizontal.js` | The global beam, the guide rail, the fibre collimator, the mirror and the readout objective, and the intro pulse. |
+| `horizontal.js` | The global beam, the guide rail, the fibre collimator with its cable, the mirror and the readout objective, their stands, and the intro pulse. |
 | `measurement.js` | The fluorescence animation: readout beam, flares of the ions in `|1⟩`, photons to the objective and state badges. |
 | `selection.js` | Four arcs around the ions of the gate under the pointer in the timeline. |
-| `environment.js` | The optical table, the vacuum chamber cutaway, the magnetic-field coils and posts, the fog and the lights. |
+| `environment.js` | The optical table with its threaded holes and isolation legs, the floor, the vacuum chamber cutaway with its ion pump, the wound magnetic-field coils and posts, the fog and the lights. |
 
 `components.js` holds the table of names and `markPart`, the one call that tags
 an object with a `part` id (and with the ion for the parts of one ion). The
