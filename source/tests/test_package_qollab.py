@@ -542,6 +542,137 @@ console.log(JSON.stringify({{
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_timing_profiles_and_physical_phase_are_estimates(tmp_path):
+    config = _ROOT / "source" / "frontend" / "js" / "config.js"
+    script = tmp_path / "timing.mjs"
+    script.write_text(
+        f"""
+globalThis.window = {{}};
+const c = await import({_js_url(config)});
+const profile = (name) => c.timingProfileFor(name).id;
+const close = (a, b) => Math.abs(a - b) < 1e-12;
+console.log(JSON.stringify({{
+  profiles: {{
+    aria: profile("IonQ Aria 1"),
+    forte: profile("IonQ Forte 1"),
+    simulator: profile("basic_simulator → iones (referencia Aria)"),
+    basic: profile("Basic simulator"),
+    quantinuum: profile("Quantinuum H2"),
+    unknown: profile("other"),
+  }},
+  estimated: Object.values(c.TIMING_PROFILES).every((item) => item.estimated),
+  durations: {{
+    didactic: c.gateDurationUs("gpi2"),
+    ionq1q: c.gateDurationUs("gpi2", null, "IonQ Aria 1"),
+    ionq2q: c.gateDurationUs("ms", 0.25, "IonQ Aria 1"),
+    quantinuum2q: c.gateDurationUs("zz", 0.25, "Quantinuum H2"),
+    virtual: c.gateDurationUs("virtual_z", null, "IonQ Aria 1"),
+  }},
+  phase: close(c.physicalPhase(1.5, 0.5), 1.0),
+  anglePhase: close(c.physicalPhase(0.25, 0.5), -0.25),
+}}));
+""",
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        ["node", str(script)], capture_output=True, text=True, check=True
+    )
+    got = json.loads(result.stdout.strip().splitlines()[-1])
+    assert got["profiles"] == {
+        "aria": "ionq", "forte": "ionq", "simulator": "ionq",
+        "basic": "didactic", "quantinuum": "quantinuum", "unknown": "didactic",
+    }
+    assert got["estimated"] is True
+    assert got["durations"] == {
+        "didactic": 20, "ionq1q": 135, "ionq2q": 600,
+        "quantinuum2q": 150, "virtual": 0,
+    }
+    assert got["phase"] is True and got["anglePhase"] is True
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_trajectory_motion_is_linear_between_samples(tmp_path):
+    motion = _ROOT / "source" / "frontend" / "js" / "motion.js"
+    script = tmp_path / "motion.mjs"
+    script.write_text(
+        f"""
+const m = await import({_js_url(motion)});
+const samples = [[0, 0, 1], [1, 0, 0], [0, 0, -1]];
+const trajectory = m.makeTrajectoryMotion(samples, 100, 200);
+const quarter = m.animatedVector(trajectory, 150);
+const half = m.animatedVector(trajectory, 200);
+const end = m.animatedVector(trajectory, 300);
+const legacy = m.makeMotion([0, 0, 1], [1, 0, 0], null, 100, 200);
+console.log(JSON.stringify({{
+  quarter: quarter.vector, quarterMoving: quarter.moving,
+  half: half.vector, end: end.vector, endMoving: end.moving,
+  legacyMoving: m.animatedVector(legacy, 150).moving,
+}}));
+""",
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        ["node", str(script)], capture_output=True, text=True, check=True
+    )
+    got = json.loads(result.stdout.strip().splitlines()[-1])
+    assert got["quarter"] == [0.5, 0, 0.5]
+    assert got["quarterMoving"] is True
+    assert got["half"] == [1, 0, 0]
+    assert got["end"] == [0, 0, -1]
+    assert got["endMoving"] is False
+    assert got["legacyMoving"] is True
+
+def test_the_viewer_explains_phase_trajectory_and_timing_estimates():
+    panels = (
+        _ROOT / "source" / "frontend" / "js" / "panels.js"
+    ).read_text(encoding="utf-8")
+    assert "physicalPhaseMath" in panels and "PHASE_FORMULA" in panels
+    assert "φ_física =" not in panels, "the formula must be typeset, not raw text"
+    assert "trajectory" in panels and "states" in panels
+    assert "timingProfileFor" in panels
+    html = (_ROOT / "source" / "frontend" / "index.html").read_text(encoding="utf-8")
+    assert 'id="simTiming"' in html
+    assert "espacio/Q" in html
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_phase_formula_is_inline_mathml(tmp_path):
+    utils = _ROOT / "source" / "frontend" / "js" / "utils.js"
+    script = tmp_path / "math.mjs"
+    script.write_text(
+        f"""
+globalThis.document = {{ documentElement: {{ lang: "es" }} }};
+const u = await import({_js_url(utils)});
+const es = u.physicalPhaseMath();
+globalThis.document.documentElement.lang = "en";
+const en = u.physicalPhaseMath();
+console.log(JSON.stringify({{ es, en }}));
+""",
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        ["node", str(script)], capture_output=True, text=True, check=True
+    )
+    got = json.loads(result.stdout.strip().splitlines()[-1])
+    assert got["es"].startswith("<math>") and got["es"].endswith("</math>")
+    assert "<msub>" in got["es"] and "física" in got["es"] and "virtual_z" in got["es"]
+    assert "physical" in got["en"] and "física" not in got["en"]
+
+
+def test_the_camera_keys_avoid_browser_shortcuts_and_release_focus():
+    scene = (
+        _ROOT / "source" / "frontend" / "js" / "scene.js"
+    ).read_text(encoding="utf-8")
+    assert "ControlLeft" not in scene
+    assert 'KeyQ: "down"' in scene and 'Space: "up"' in scene
+    assert "event.ctrlKey || event.altKey || event.metaKey" in scene
+    assert "event.preventDefault()" in scene
+    controls = (
+        _ROOT / "source" / "frontend" / "js" / "controls.js"
+    ).read_text(encoding="utf-8")
+    assert "initPointerFocus" in controls and "target.blur()" in controls
+    assert "event.detail === 0" in controls
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_the_view_options_have_profiles_that_are_kept_and_checked(tmp_path):
     js = _ROOT / "source" / "frontend" / "js"
     script = tmp_path / "view.mjs"

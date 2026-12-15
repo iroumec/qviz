@@ -4,13 +4,13 @@
 // didactic table in `config.js`; this module only maps those numbers to the
 // interface and to the animation.
 
-import { gateDurationUs, TIME_SCALES } from "./config.js";
+import { gateDurationUs, TIME_SCALES, timingProfileFor } from "./config.js";
 import { state } from "./state.js";
 
-/** The duration of one step in microseconds (0 for a VirtualZ). */
-export function stepDurationUs(step) {
+/** Estimated physical duration of one step in microseconds (0 for a VirtualZ). */
+export function stepDurationUs(step, backend = null) {
   if (!step) return 0;
-  return gateDurationUs(step.operation, step.angle);
+  return gateDurationUs(step.operation, step.angle, backend);
 }
 
 /**
@@ -21,9 +21,10 @@ export function stepDurationUs(step) {
  */
 export function cumulativeUs(data, stepIndex) {
   if (!data || !data.steps) return 0;
+  const profile = timingProfileFor(data.backend);
   let total = 0;
   for (let i = 0; i < stepIndex && i < data.steps.length; i++) {
-    total += stepDurationUs(data.steps[i]);
+    total += stepDurationUs(data.steps[i], profile);
   }
   return total;
 }
@@ -35,10 +36,11 @@ export function cumulativeUs(data, stepIndex) {
  */
 export function idleUsThroughStep(data, stepCount, qubit) {
   if (!data || !data.steps) return 0;
+  const profile = timingProfileFor(data.backend);
   let total = 0;
   for (let i = 0; i < stepCount && i < data.steps.length; i++) {
     const step = data.steps[i];
-    if (!step.targets.includes(qubit)) total += stepDurationUs(step);
+    if (!step.targets.includes(qubit)) total += stepDurationUs(step, profile);
   }
   return total;
 }

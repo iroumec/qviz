@@ -75,6 +75,7 @@
         <table class="kv">
           <tr><td data-i18n="model">Modelo</td><td id="simModel">—</td></tr>
           <tr id="simRefRow" style="display: none;"><td data-i18n="reference">Referencia</td><td id="simRef">—</td></tr>
+          <tr><td data-i18n="timingProfile">Perfil de tiempos</td><td id="simTiming">—</td></tr>
           <tr><td data-i18n="initialFidelity">Fidelidad inicial</td><td id="simInitial">—</td></tr>
           <tr><td data-i18n="qubits">Qubits</td><td id="simQubits">—</td></tr>
           <tr><td data-i18n="steps">Pasos</td><td id="simSteps">—</td></tr>
@@ -137,7 +138,7 @@
       <span><i style="background:var(--ax)"></i>x</span>
       <span><i style="background:var(--az)"></i><span data-i18n="zAxis">z (|0⟩ arriba)</span></span>
       <span><i style="background:var(--ay)"></i>y</span>
-      <span data-i18n="legend">arrastrar: rotar · clic derecho: mover · rueda: zoom · WASD + espacio/ctrl: mover</span>
+      <span data-i18n="legend">arrastrar: rotar · clic derecho: mover · rueda: zoom · WASD: mover · espacio/Q: subir/bajar</span>
     </legend>
     <div class="camera-pad" id="cameraPad" role="group" aria-label="Cámara">
       <span class="pad-label" data-cam-label="rotate">Girar</span>
@@ -205,7 +206,7 @@
   <button id="play" class="primary">Play</button>
   <button id="next" title="Paso siguiente" data-i18n-title="nextTitle">&rarr;</button>
   <input type="range" id="slider" min="0" max="0" value="0" />
-  <div class="gate-time" title="Duración física del pulso" data-i18n-title="gateTimeTitle">
+  <div class="gate-time" title="Duración física estimada del pulso" data-i18n-title="gateTimeTitle">
     <div class="gate-time-track"><span id="gateTimeFill"></span></div>
     <span class="gate-time-label" id="gateTimeLabel">0 µs</span>
   </div>

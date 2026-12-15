@@ -12,10 +12,13 @@ import {
   MANIFEST_URL,
   OUT_URL,
   VIRTUAL_Z_MS,
+  physicalPhase,
 } from "./config.js";
 import { applyLaserPulse, laserPulseFor } from "./laser.js";
 import { startIntro } from "./horizontal.js";
-import { gateRotation, makeMotion, wrapAngle } from "./motion.js";
+import {
+  gateRotation, makeMotion, makeTrajectoryMotion, wrapAngle,
+} from "./motion.js";
 import { playGateSound, stopGateSounds } from "./sound.js";
 import { compileQasm } from "./host.js";
 import { DEMO } from "./demo.js";
@@ -224,21 +227,33 @@ function singleIonMotion(q, from, to, stepNumber, step, now, pulse) {
   return makeMotion(vectorAt(q, from), vectorAt(q, to), rotation, now, ms || MOTION_MS);
 }
 
-function motionFor(q, from, to, now, pulse) {
-  const qubit = state.qubits[q];
-  const end = vectorAt(q, to);
-  const stepNumber = movedStep(from, to);
-  const step = stepNumber ? state.data.steps[stepNumber - 1] : null;
+function trajectoryMotion(step, q, stepNumber, to, now, pulse) {
+  if (!step || stepNumber !== to || !pulse || !step.targets.includes(q)) return null;
+  if (!Array.isArray(step.trajectory)) return null;
+  const samples = step.trajectory[step.targets.indexOf(q)];
+  if (!Array.isArray(samples) || samples.length < 2) return null;
+  return makeTrajectoryMotion(samples, now, pulse.ms);
+}
 
+function fallbackMotion(q, from, to, stepNumber, step, now, pulse) {
+  const qubit = state.qubits[q];
   if (step && step.targets.length === 1 && step.targets[0] === q) {
     return singleIonMotion(q, from, to, stepNumber, step, now, pulse);
   }
 
   const start = qubit.current;
+  const end = vectorAt(q, to);
   const distance = Math.hypot(end[0] - start[0], end[1] - start[1], end[2] - start[2]);
   if (distance < 1e-6) return null;
   const twoIonPulse = step && stepNumber === to && pulse && step.targets.includes(q);
   return makeMotion(start, end, null, now, twoIonPulse ? pulse.ms : MOTION_MS);
+}
+
+function motionFor(q, from, to, now, pulse) {
+  const stepNumber = movedStep(from, to);
+  const step = stepNumber ? state.data.steps[stepNumber - 1] : null;
+  const trajectory = trajectoryMotion(step, q, stepNumber, to, now, pulse);
+  return trajectory || fallbackMotion(q, from, to, stepNumber, step, now, pulse);
 }
 
 function showStepIndex(index) {
@@ -255,7 +270,7 @@ function showStepIndex(index) {
 }
 
 function configureTiming(step, pulse, virtualZ, now, scale) {
-  const durationUs = stepDurationUs(step);
+  const durationUs = stepDurationUs(step, state.data.backend);
   const cueMs = pulse && pulse.ms > 0 ? pulse.ms : virtualZ ? VIRTUAL_Z_MS * scale : 0;
   state.timing = {
     durationUs,
@@ -327,20 +342,27 @@ function currentVirtualZ(q, step) {
   return step && step.virtual_z ? step.virtual_z[q] : 0;
 }
 
-function qubitPhase(q, step) {
-  if (!step) return 0;
-  const targetIndex = step.targets.indexOf(q);
-  return targetIndex >= 0 && step.phases ? step.phases[targetIndex] || 0 : 0;
+function qubitPhaseInfo(q, step, virtualZ) {
+  const targetIndex = step ? step.targets.indexOf(q) : -1;
+  if (targetIndex < 0 || !step.phases) {
+    return { logical: 0, physical: null };
+  }
+  const logical = step.phases[targetIndex] || 0;
+  return { logical, physical: physicalPhase(logical, virtualZ) };
 }
 
 function updateQubitCues(qubit, q, step, { now, scale, pulse, virtualZ }) {
-  // Phase and axis cues: the phase of the target ion, or the turn of the
-  // VirtualZ around the vertical axis of its own Bloch sphere.
+  // Phase and axis cues: the logical phase of the target ion sets the axis in
+  // the sphere frame; the physical laser phase subtracts the accumulated
+  // VirtualZ. VirtualZ turns a ring around the vertical axis of its sphere.
   const currentVz = currentVirtualZ(q, step);
+  const phase = qubitPhaseInfo(q, step, currentVz);
   qubit.virtualZ = currentVz;
   qubit.virtualZFrom = previousVirtualZ(q);
   qubit.virtualZTo = currentVz;
-  qubit.phase = qubitPhase(q, step);
+  qubit.logicalPhase = phase.logical;
+  qubit.physicalPhase = phase.physical;
+  qubit.phase = phase.logical;
   const firing = Boolean(pulse && qubit.isTarget);
   qubit.focusActive = firing;
   const pulseWindow = activeWindow(firing, now, pulse ? pulse.ms : 0);

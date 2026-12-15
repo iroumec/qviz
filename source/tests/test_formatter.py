@@ -93,3 +93,24 @@ def test_integers_stay_integers():
     assert all(isinstance(value, int) for value in step["inactivity"])
     assert step["targets"] == [0]
     assert step["step"] == 1
+
+def test_trajectory_is_rounded_and_optional():
+    trajectory = (
+        ((0.0, -0.0, 1.0), (0.123456789, 0.0, -0.5)),
+        ((-0.0, 0.0, 1.0), (0.0, -1e-12, 0.5)),
+    )
+    step = _step(
+        NativeOp("ms", (0, 1), phases=(0.0, 0.0), angle=0.25),
+        trajectory=trajectory,
+    )
+    assert step["trajectory"] == [
+        [
+            [0.0, 0.0, 1.0],
+            [0.123457, 0.0, -0.5],
+        ],
+        [
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, 0.5],
+        ],
+    ]
+    assert "trajectory" not in _step(NativeOp("gpi", (0,), phases=(0.0,)))

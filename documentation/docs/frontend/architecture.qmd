@@ -61,9 +61,9 @@ state hides anywhere else. It is grouped by what it describes.
 | `view` | The view options (palette, what is shown, light, motion), set by `settings.js`. |
 | `data`, `stepIndex` | The loaded visualization and the current position in it. |
 | `playing`, `playTimer`, `pulseMs` | The automatic play and the length of the current laser pulse. |
-| `timing` | Physical duration, accumulated and idle time, visual pulse window and playback scale. |
+| `timing` | Estimated physical duration, accumulated and idle time, visual pulse window and playback scale. |
 | `optics` | The shutter, AOM indicator and readout beam envelopes shared by the optics cues. |
-| `qubits` | One entry per ion: the animated vector and target, purity, decoherence, crosstalk, idle time, phase and VirtualZ cue windows. |
+| `qubits` | One entry per ion: the animated vector and target, purity, decoherence, crosstalk, idle time, logical and physical phase, and VirtualZ cue windows. |
 | `gate` | The two-qubit gate that is running, its two ions, operation, angle and time window. |
 | `measure`, `intro` | The measurement animation (with samples, photon statistics and confidences) and the start-up pulse. |
 | `hovered` | The ions of the gate under the pointer in the timeline. |
@@ -91,14 +91,18 @@ JSON text ─► loadData(obj) ─► buildScene(n) ─► updateStep(0)
 2. **`updateStep`** (in `data.js`) runs when the step changes. It does not draw. It
    sets the *targets*: where each Bloch vector must end, which ions are the targets
    of the gate, the colour and length of the laser pulse (`laserPulseFor`), the
-   phase and VirtualZ cue windows, the timing and idle-time readouts, purity and
-   estimated crosstalk, the window of a two-qubit gate and the pair that is
-   entangled. It also refreshes the panels.
-3. **`animate`** (in `scene.js`) runs on every frame. It moves each vector 18 % of
-   the way to its target, writes the result into the instanced attributes of the
-   spheres (state, entanglement, decoherence and crosstalk), writes the intensity
-   of each laser beam, calls the update function of every layer (including the
-   phase cues and the gate-time bar), and renders.
+   phase and VirtualZ cue windows (logical axis plus logical/physical phases), the
+   timing-profile duration and idle-time readouts, purity and estimated crosstalk,
+   the window of a two-qubit gate and the pair that is entangled. For an MS/ZZ
+   step with `trajectory`, the target qubits get a linear trajectory motion from
+   the exact samples; otherwise the motion falls back to the rotation or
+   arc-and-blend animation. It also refreshes the panels.
+3. **`animate`** (in `scene.js`) runs on every frame. It moves each vector along
+   its motion (trajectory samples, single-qubit rotation or shortest-arc blend),
+   writes the result into the instanced attributes of the spheres (state,
+   entanglement, decoherence and crosstalk), writes the intensity of each laser
+   beam, calls the update function of every layer (including the phase cues and
+   the gate-time bar), and renders.
 
 Separating the two means a step is a change of state, and the animation is a
 function of time. Playing, stepping back, jumping on the timeline and loading a
@@ -140,8 +144,8 @@ Each file of the *scene* layer builds one group of objects and exposes a
 
 | Module | Builds |
 | --- | --- |
-| `laser.js` | The laser heads that hang from a rail, the volumetric beams, and the colour, waveform and length of the pulse of each gate. |
-| `phase.js` | The phase axis, arrow tip and focus spot of GPI/GPI2 and the VirtualZ ring marker. |
+| `laser.js` | The laser heads that hang from a rail, the volumetric beams, and the colour, waveform, estimated profile duration and visual length of the pulse of each gate. |
+| `phase.js` | The phase axis, arrow tip and focus spot of GPI/GPI2 (logical phase, matching the `states` frame) and the VirtualZ ring marker. |
 | `trap.js` | The surface-electrode trap: substrate with zone seams, ground strip, RF rails, segmented DC electrodes, ceramic carrier, gold pads and traces, wire bonds, clamping screws and copper mount; animates live electrode bias, target and zone feedback and RF pulses. |
 | `phonon.js` | The phonon bus, the axial normal-mode motion and jiggle of the chain, and the synchronized halo after a two-qubit gate. |
 | `horizontal.js` | The global beam, polarisation markers, guide rail, fibre collimator with AOM/shutter and cable, mirror, readout objective with collection cone, their stands, and the intro pulse. |
@@ -157,26 +161,31 @@ through the pointer, the nearest tagged surface, the sphere of every ion tested
 by hand (the shader draws it inside a box), and the card of the stage. A part
 that is hidden, or faded out at that moment, is skipped.
 
-Laser pulses follow the didactic physical gate durations (`GATE_DURATION_US` in
-`config.js`; `timing.js` maps them to accumulated and idle time): GPI2 is the
-20 µs reference and `LASER_PULSE_MS` (650 ms at 1×), GPI is twice, and MS or ZZ
-is three times for a quarter-turn angle, scaled by `angle` when present, with
-the entangling pair in muted sand and its own waveform. These are didactic
-values that keep the relative proportions of the gates, not a calibration of a
-machine: IonQ publishes roughly 135 µs for an Aria single-qubit gate and 600 µs
-for a two-qubit gate, and Quantinuum examples are in the 1–10 µs and 100–200 µs
-ranges. `laserPulseFor` returns the colour, length and
-`LASER_GATE_STYLES` entry of each pulse, and `applyLaserPulse` copies the
-colour and waveform into the beam shader uniforms. The **Time** selector
-(`TIME_SCALES`) scales the visual pulse, the phase and VirtualZ cues, the
-gate-time bar and the sound, but not the physical duration in the step panel. A
-virtual Z fires no laser, because it is a change of the reference frame and not
-a physical operation; it is shown by a turning ring marker on the target. The
-automatic play waits for the pulse to end, so a long entangling gate is not cut.
+Laser pulses follow the didactic visual proportions (`GATE_DURATION_US` in
+`config.js`: GPI2 is the 20 µs reference and `LASER_PULSE_MS` (650 ms at 1×),
+GPI is twice, and MS or ZZ is three times for a quarter-turn angle, scaled by
+`angle` when present), with the entangling pair in muted sand and its own
+waveform. The **estimated physical duration** shown in the panels comes from the
+backend timing profile in `TIMING_PROFILES` (`didactic` fallback, `ionq` or
+`quantinuum`), each labelled as an estimate with published/example ranges and a
+source; `timing.js` maps that to accumulated and idle time. IonQ publishes
+roughly 135 µs for an Aria single-qubit gate and 600 µs for a two-qubit gate,
+and Quantinuum examples are in the 1–10 µs and 100–200 µs ranges (exact gate
+times are not published). `laserPulseFor` returns the colour, estimated
+duration, visual length and `LASER_GATE_STYLES` entry of each pulse, and
+`applyLaserPulse` copies the colour and waveform into the beam shader uniforms.
+The **Time** selector (`TIME_SCALES`) scales the visual pulse, the phase and
+VirtualZ cues, the gate-time bar and the sound, but not the estimated duration
+in the step panel. A virtual Z fires no laser, because it is a change of the
+reference frame and not a physical operation; it is shown by a turning ring
+marker on the target. The automatic play waits for the pulse to end, so a long
+entangling gate is not cut.
 
-Purity, crosstalk, physical idle decoherence, the phase axis and the VirtualZ
-ring are derived in the viewer from the existing JSON fields and from the
-didactic durations. They do not change the JSON contract. The readout model in
+Purity, crosstalk, physical idle decoherence, the timing profiles, the physical
+phase $\varphi_{\text{física}} = \varphi_{\text{lógica}} - \text{virtual\_z}[q]$ and the VirtualZ ring are derived in
+the viewer. The optional `trajectory` field of MS/ZZ steps is used to follow the
+exact intermediate reduced states with linear interpolation; a legacy step
+without it falls back to the previous arc-and-blend motion. The readout model in
 `measurement.js` likewise derives a histogram, mean photons per ion, a fixed
 detection threshold and a confidence from the sampled shots and the per-qubit
 fidelities.

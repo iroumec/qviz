@@ -16,6 +16,7 @@ import {
   GATE_DURATION_US,
   gateDurationUs,
   laserTintFor,
+  timingProfileFor,
 } from "./config.js";
 import { state } from "./state.js";
 
@@ -175,25 +176,27 @@ export function applyLaserPulse(pulse) {
  * the muted sand of the entangler for the two-qubit gates. Each gate also has
  * its own waveform (see ``LASER_GATE_STYLES``): a focused carrier for GPI/GPI2,
  * a beating bichromatic wave for MS and an amplitude-modulated wave for ZZ.
- * The visual length is proportional to the physical duration of the gate:
- * GPI2 is ``LASER_PULSE_MS`` (20 us), GPI twice that (40 us), and MS/ZZ three
- * times for a quarter-turn angle (60 us), scaled by ``angle`` when it is
- * present. ``timeScale`` multiplies the animation length only. VirtualZ fires
- * nothing.
+ * ``durationUs`` is the estimated physical duration of the backend timing
+ * profile. The visual length keeps the didactic proportions of
+ * ``GATE_DURATION_US`` (GPI2 is ``LASER_PULSE_MS``, GPI twice, MS/ZZ three
+ * times for a quarter-turn angle, scaled by ``angle``) so the animation stays
+ * usable for every profile. ``timeScale`` multiplies the animation length
+ * only. VirtualZ fires nothing.
  */
 export function laserPulseFor(operation, backend, angle, timeScale = 1) {
   const scale = Number.isFinite(timeScale) && timeScale > 0 ? timeScale : 1;
   const style = LASER_GATE_STYLES[operation];
   if (style) {
     const reference = GATE_DURATION_US.gpi2;
-    const durationUs = gateDurationUs(operation, angle);
+    const visualUs = gateDurationUs(operation, angle);
+    const durationUs = gateDurationUs(operation, angle, timingProfileFor(backend));
     const color = operation === "ms" || operation === "zz"
       ? new THREE.Color(...LASER_ENTANGLER_COLOR)
       : laserColorFor(backend);
     return {
       color,
       durationUs,
-      ms: (LASER_PULSE_MS * durationUs / reference) * scale,
+      ms: (LASER_PULSE_MS * visualUs / reference) * scale,
       style,
     };
   }

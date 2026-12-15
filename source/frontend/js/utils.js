@@ -35,6 +35,16 @@ export function probCorrectionMath() {
     "<mo>(</mo><mi>p</mi><mo>\u2212</mo><mn>0.5</mn><mo>)</mo><mo>\u22c5</mo><mi>f</mi></math>";
 }
 
+/** The physical-phase formula as inline MathML: φ_física = φ_lógica − virtual_z[q]. */
+export function physicalPhaseMath() {
+  const [physical, logical] = isEnglish()
+    ? ["physical", "logical"]
+    : ["f\u00edsica", "l\u00f3gica"];
+  return `<math><msub><mi>φ</mi><mtext>${physical}</mtext></msub><mo>=</mo>` +
+    `<msub><mi>φ</mi><mtext>${logical}</mtext></msub><mo>\u2212</mo>` +
+    `<mtext>virtual_z</mtext><mo>[</mo><mi>q</mi><mo>]</mo></math>`;
+}
+
 /** Show a plain message in the stage, when the scene cannot be built. */
 export function showStageMessage(text) {
   document.getElementById("stage").innerHTML =

@@ -43,8 +43,9 @@ are animations or overlays rather than physical objects:
 
 | Effect | What it shows |
 | --- | --- |
-| Vertical laser beams (`laser.vert` / `laser.frag`) | Volumetric beams from the addressing heads to the target ions; dark at rest, fired only for the gate of the current step. Each gate has a schematic waveform (`LASER_GATE_STYLES`): a focused carrier with a fine Rabi ripple for GPI/GPI2, a wide beating bichromatic wave for MS and an amplitude-modulated crossed beat for ZZ. Their visual length follows the didactic physical duration of the gate (`GATE_DURATION_US`) and the playback speed. |
-| Phase axis, focus spot and VirtualZ ring | While GPI/GPI2 runs, a thin bar marks the equatorial rotation axis at the phase in `phases`; a focus spot sits at the ion. A VirtualZ shows a faint ring in the equator with a marker turning from the previous `virtual_z` to the new one. |
+| Vertical laser beams (`laser.vert` / `laser.frag`) | Volumetric beams from the addressing heads to the target ions; dark at rest, fired only for the gate of the current step. Each gate has a schematic waveform (`LASER_GATE_STYLES`): a focused carrier with a fine Rabi ripple for GPI/GPI2, a wide beating bichromatic wave for MS and an amplitude-modulated crossed beat for ZZ. Their visual length follows the didactic proportions (`GATE_DURATION_US`) and the playback speed, while the panel reports the estimate of the active timing profile (`TIMING_PROFILES`). |
+| Phase axis, focus spot and VirtualZ ring | While GPI/GPI2 runs, a thin bar marks the equatorial rotation axis at the logical phase in `phases`; a focus spot sits at the ion. The step panel also shows the physical laser phase $\varphi_{\text{física}} = \varphi_{\text{lógica}} - \text{virtual\_z}[q]$. A VirtualZ shows a faint ring in the equator with a marker turning from the previous `virtual_z` to the new one, and fires no beam because it is a software frame change. |
+| Exact MS/ZZ trajectory | For an `ms`/`zz` step with `trajectory`, the two target vectors follow the exact intermediate reduced states sampled during the pulse instead of an interpolation between the before and after states; the panel notes the sample count and that `states` is only the post-step state. Without `trajectory` (legacy JSON), the viewer falls back to interpolation. |
 | Preparation flash | The intro pulse of the global beam and the single glow of every ion when a circuit loads, a visual cue for initialisation to $\lvert 0\rangle$. |
 | Measurement fluorescence | The warm white readout beam, the shutter and AOM indicator following it, the faint collection cone, the proportional glow and photon stream from the ions toward the objective, and the $\lvert 0\rangle$ / $\lvert 1\rangle$ badges resolved with a didactic photon threshold. |
 | Histogram, threshold and confidence | The measurement panel lists the sampled bitstring histogram, the mean detected photons per ion against the threshold, and the confidence derived from the distance to it. |
@@ -217,17 +218,19 @@ The JSON contract does not carry durations, purity or crosstalk, so the viewer
 derives these cues from fields it already has. They are didactic and marked as
 such in the panels and cards:
 
-- **Durations.** `GATE_DURATION_US` gives didactic order-of-magnitude durations:
-  GPI2 20 µs, GPI 40 µs, MS/ZZ 60 µs for a quarter-turn angle (scaled by
-  `angle`, with a minimum of a quarter turn), and VirtualZ 0 µs. They keep the
-  relative proportions of the gates rather than a calibration of one machine:
-  IonQ publishes roughly 135 µs for an Aria single-qubit gate and 600 µs for a
-  two-qubit gate, while Quantinuum gate examples are in the 1–10 µs
-  single-qubit and 100–200 µs two-qubit ranges and its official documentation
-  does not publish exact gate times. The step panel shows the physical duration
-  and the accumulated circuit time; the pulse animation and the time bar follow
-  the same proportions scaled by the **Time** selector (`TIME_SCALES`), which
-  changes only playback speed.
+- **Durations and timing profiles.** `TIMING_PROFILES` in `config.js` maps a
+  backend to an **estimated** gate-timing profile (`didactic`, `ionq` or
+  `quantinuum`) with published/example ranges, not a machine calibration.
+  IonQ Aria/Harmony/Forte use roughly 135 µs for a single-qubit gate and 600 µs
+  for a two-qubit gate; Quantinuum examples are in the 1–10 µs single-qubit and
+  100–200 µs two-qubit ranges, and its official documentation does not publish
+  exact gate times. The `didactic` fallback (`GATE_DURATION_US`: GPI2 20 µs,
+  GPI 40 µs, MS/ZZ 60 µs for a quarter-turn angle scaled by `angle` with a
+  minimum of a quarter turn, VirtualZ 0 µs) also preserves the relative gate
+  proportions. The step panel labels the profile, its estimated status, ranges
+  and source, and shows the estimated duration and accumulated circuit time;
+  the pulse animation and time bar keep the didactic proportions scaled by the
+  **Time** selector (`TIME_SCALES`), which changes only playback speed.
 - **Purity.** For each qubit the reduced Bloch vector has length `r`; the panel
   shows the purity `(1 + r²) / 2`, and the shader fades the vector, tip and angle
   sweeps as `r` shrinks.
@@ -239,9 +242,20 @@ such in the panels and cards:
   distance to the addressed ion (`CROSSTALK_RANGE = 1.7`,
   `CROSSTALK_STRENGTH = 0.32`); it appears as a faint warm shell and in the step
   table, never as a change of the state vector.
-- **Phase and VirtualZ.** GPI and GPI2 expose the phase already present in
-  `phases` as an equatorial axis through the sphere and a focus spot. VirtualZ
-  turns a faint ring marker from the previous `virtual_z` value to the new one.
+- **Phase and VirtualZ.** GPI and GPI2 expose the logical phase in `phases` as
+  an equatorial axis through the sphere and a focus spot; the sphere frame is
+  the logical one because `states` live in that frame. The step panel shows both
+  the logical phase and the physical laser phase
+  $\varphi_{\text{física}} = \varphi_{\text{lógica}} - \text{virtual\_z}[q]$ per target, and explains that VirtualZ
+  fires no beam because it is a software phase shift. VirtualZ turns a faint
+  ring marker from the previous `virtual_z` value to the new one.
+- **Exact two-qubit trajectory.** An `ms`/`zz` step can carry the optional
+  `trajectory` field: one sequence of uniformly sampled reduced Bloch vectors
+  per target during the pulse. The viewer interpolates linearly between those
+  samples while the pulse runs, so the spheres show the exact intermediate
+  states and not only the post-step `states`. The panel notes the sample count
+  and the distinction from `states`; a step without `trajectory` uses the
+  legacy interpolation and says so.
 - **Trap zones.** Long chains are split into four-ion DC electrode zones
   (`TRAP_ZONE_SIZE = 4`) by dark seams, matching the way real segmented traps
   control a chain region by region.

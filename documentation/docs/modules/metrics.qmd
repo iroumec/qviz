@@ -46,6 +46,7 @@ The following updates are then made.
 - The accumulated cost is increased by `shots * price`.
 - The vibration of a qubit is `1 - fidelity / 100` when that error is at least
   `VIBRATION_THRESHOLD`, and zero otherwise.
+- The optional two-qubit `trajectory` is copied unchanged into the measured step.
 
 The fidelities that are reported are percentages (0 to 100), as in the JSON. The
 noise profiles store fractions (0 to 1), so the module converts between the two.

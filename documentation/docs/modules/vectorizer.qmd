@@ -37,3 +37,7 @@ $$
 This conversion is the exact inverse of the one that is used by the simulator.
 The reason for passing through the spherical form is that the user interface also
 shows the angles `theta` and `phi`.
+
+When a step carries a `trajectory` (only `ms`/`zz`), every sampled spherical
+state is converted to Cartesian coordinates with the same formula, keeping one
+sequence per target parallel to the step targets.

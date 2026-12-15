@@ -93,6 +93,17 @@ function initKeyboardAndTimeline() {
   document.addEventListener("keydown", onKeyDown);
 }
 
+// A pointer click must not leave a button focused: pressing Space after a
+// click should move the camera instead of pressing the button again. Keyboard
+// focus (Tab, then Enter or Space) keeps working because its click has no detail.
+function initPointerFocus() {
+  document.addEventListener("click", (event) => {
+    if (event.detail === 0) return;
+    const target = event.target.closest && event.target.closest("button, summary, a");
+    if (target) target.blur();
+  });
+}
+
 function initFileInputs() {
   document.getElementById("file").addEventListener("change", (event) => {
     readFile(event.target.files[0]);
@@ -172,6 +183,7 @@ function initDropZone() {
 export function initControls() {
   setControlText();
   initKeyboardAndTimeline();
+  initPointerFocus();
   initTourPanel(moveToStep);
   initFileInputs();
   initTransportButtons();

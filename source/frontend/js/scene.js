@@ -247,7 +247,8 @@ function addIon(n, i, groups, dummy) {
     x, label, valueLabel, valueText: "", current: [0, 0, 1], target: [0, 0, 1], motion: null,
     vibration: 0, isTarget: false, laserStart: 0, laserEnd: 0, entangled: false,
     decoherence: 0, crosstalk: 0, purity: 1, idleUs: 0,
-    phase: 0, phaseStart: 0, phaseEnd: 0, focusActive: false,
+    phase: 0, logicalPhase: 0, physicalPhase: null,
+    phaseStart: 0, phaseEnd: 0, focusActive: false,
     virtualZ: 0, virtualZFrom: 0, virtualZTo: 0, virtualZStart: 0, virtualZEnd: 0,
   });
 }
@@ -388,20 +389,20 @@ function updateCamera() {
   state.three.camera.lookAt(target.x, target.y, target.z);
 }
 
-// The keys that move the camera: WASD on the horizontal plane, space up and the
-// left control down.
+// The keys that move the camera: WASD on the horizontal plane, space up and Q
+// down. No modifier key is used, so browser shortcuts such as Ctrl+W stay free.
 const MOVE_KEYS = {
   KeyW: "forward",
   KeyS: "back",
   KeyA: "left",
   KeyD: "right",
   Space: "up",
-  ControlLeft: "down",
+  KeyQ: "down",
 };
 
 // The same keys by the character, for the events that carry no physical key
 // code (some embedded frames and input methods).
-const MOVE_CHARS = { w: "forward", s: "back", a: "left", d: "right", " ": "up" };
+const MOVE_CHARS = { w: "forward", s: "back", a: "left", d: "right", " ": "up", q: "down" };
 
 /** The movement of a keyboard event, or undefined when it is not a movement key. */
 function moveAction(event) {
@@ -545,9 +546,11 @@ function addCameraControls() {
   }, { passive: false });
 
   window.addEventListener("keydown", (event) => {
+    if (isTyping() || event.isComposing) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     const action = moveAction(event);
-    if (!action || isTyping()) return;
-    // Space presses a button when one has the focus: it must not move the camera.
+    if (!action) return;
+    // Space presses a button when one has keyboard focus: it must not move the camera.
     if (action === "up" && event.target.closest && event.target.closest("button, summary, a")) return;
     state.keys[action] = true;
     event.preventDefault();

@@ -102,6 +102,7 @@ The reduced state of one qubit, in spherical coordinates. See
 | `op` | `NativeOp` | The operation that was applied. |
 | `qubits` | tuple of `QubitAngles` | The state of every qubit, after the operation. |
 | `virtual_z` | tuple of float | The accumulated virtual Z rotation of every qubit, in radians. |
+| `trajectory` | tuple of sequences of `QubitAngles`, or `None` | Only for `ms`/`zz`: one sequence per target, parallel to `op.targets`, uniformly sampled during the pulse including start and end. |
 
 `SimulatedCircuit` holds the native circuit together with all the steps.
 
@@ -121,6 +122,7 @@ The angles are replaced by Cartesian vectors and by probabilities.
 | `states` | tuple of `(x, y, z)` | The Bloch vector of every qubit. |
 | `probabilities` | tuple of `(p0, p1)` | `[p(|0⟩), p(|1⟩)]` for every qubit. |
 | `virtual_z` | tuple of float | The accumulated virtual Z rotation of every qubit. |
+| `trajectory` | tuple of sequences of `(x, y, z)`, or `None` | The `SimulatedStep.trajectory` converted to Cartesian coordinates; only for `ms`/`zz`. |
 
 `VectorizedCircuit` holds the native circuit together with the vectorized steps.
 
@@ -145,6 +147,7 @@ The vectorized step is decorated with the didactic metrics.
 | `inactivity` | tuple of int | The accumulated inactivity of every qubit. |
 | `vibration` | tuple of float | The vibration amplitude of every qubit. |
 | `cumulative_cost` | float | The accumulated cost, in USD. |
+| `trajectory` | tuple of sequences of `(x, y, z)`, or `None` | Copied unchanged from the vectorized step; only for `ms`/`zz`. |
 
 `MeasuredCircuit` holds the native circuit together with the measured steps.
 

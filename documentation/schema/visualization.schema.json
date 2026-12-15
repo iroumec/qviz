@@ -60,6 +60,16 @@
           "items": { "type": "number" }
         },
         "angle": { "type": "number", "minimum": 0, "maximum": 0.25 },
+        "trajectory": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "items": { "$ref": "#/$defs/vector" }
+          }
+        },
         "cumulative_fidelity": { "type": "number", "minimum": 0, "maximum": 100 },
         "states": {
           "type": "array",
@@ -100,7 +110,8 @@
             "required": ["phases"],
             "properties": {
               "phases": { "minItems": 1, "maxItems": 1 },
-              "targets": { "maxItems": 1 }
+              "targets": { "maxItems": 1 },
+              "trajectory": false
             }
           }
         },
@@ -110,7 +121,8 @@
             "required": ["phases"],
             "properties": {
               "phases": { "minItems": 1, "maxItems": 1 },
-              "targets": { "maxItems": 1 }
+              "targets": { "maxItems": 1 },
+              "trajectory": false
             }
           }
         },
@@ -136,7 +148,10 @@
           "if": { "properties": { "operation": { "const": "virtual_z" } } },
           "then": {
             "not": { "required": ["phases"] },
-            "properties": { "targets": { "minItems": 1, "maxItems": 1 } }
+            "properties": {
+              "targets": { "minItems": 1, "maxItems": 1 },
+              "trajectory": false
+            }
           }
         }
       ]

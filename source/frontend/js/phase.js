@@ -1,11 +1,14 @@
 // The phase and axis cues of single-qubit gates and VirtualZ rotations.
 //
 // A native GPI(phase) or GPI2(phase) rotates the qubit about the equatorial
-// axis at angle `phase`; the viewer draws that axis through the Bloch sphere
-// while the gate runs. VirtualZ changes the reference phase without a laser,
-// so it is shown as a rotating marker around the vertical axis on the target
-// ion. The cues are schematic: they expose the phase that the JSON already
-// carries in `phases` and `virtual_z`.
+// axis at angle `phase`; the viewer draws that logical axis through the Bloch
+// sphere while the gate runs, because the JSON `states` live in that same
+// logical frame. The physical laser phase shown in the step panel is
+// `phi_physical = phi_logical - virtual_z[q]`. VirtualZ changes the reference
+// phase without a laser (software frame change), so it is shown as a rotating
+// marker around the vertical axis on the target ion. The cues are schematic:
+// they expose the phase that the JSON already carries in `phases` and
+// `virtual_z`.
 
 import * as THREE from "three";
 import { state } from "./state.js";

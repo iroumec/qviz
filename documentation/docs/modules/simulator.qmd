@@ -57,6 +57,16 @@ the vector turns around the Z axis. This is the visible click of a virtual Z
 gate. The accumulated rotation of each qubit is stored, and it is wrapped to the
 range [0, 2π).
 
+## Two-qubit gate trajectories {.unnumbered}
+
+For an `ms` or `zz` operation, `simulate` also records how the two target
+qubits evolve during the pulse. Before applying the full gate, it builds the
+reduced 4×4 density matrix of the target pair and applies partial gate matrices
+at uniformly spaced fractions of the pulse angle. The samples include both ends
+of the pulse; the last one is replaced by the exact post-step reduced state, so
+it always matches `states`. The number of samples is `TRAJECTORY_SAMPLES` (25 by
+default, at least 2). Other operations have no `trajectory`.
+
 ## The gate matrices {.unnumbered}
 
 Each file defines one function. The phases are in radians. The angle of `ms` and

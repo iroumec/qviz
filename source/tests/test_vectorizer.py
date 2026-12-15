@@ -74,3 +74,33 @@ def test_radius_is_clipped():
     step = _run(QubitAngles(1.0 + 1e-6, math.pi / 2, 0.0))
     x, y, z = step.states[0]
     assert math.sqrt(x * x + y * y + z * z) <= 1.0 + 1e-12
+
+def test_trajectory_is_converted_to_cartesian():
+    points = [(0.0, 0.0, 1.0), (1.0, 0.0, 0.0)]
+    samples = tuple(_to_spherical(*point) for point in points)
+    op = NativeOp("ms", (0, 1), phases=(0.0, 0.0), angle=0.25)
+    native = NativeCircuit(backend=make_info(), num_qubits=2, ops=(op,))
+    step = SimulatedStep(
+        index=1,
+        op=op,
+        qubits=samples,
+        virtual_z=(0.0, 0.0),
+        trajectory=(samples, tuple(reversed(samples))),
+    )
+    vectorized = vectorizer.vectorize(SimulatedCircuit(native=native, steps=(step,)))
+    converted = vectorized.steps[0].trajectory
+    assert converted is not None
+    assert np.allclose(converted[0], points, atol=1e-9)
+    assert np.allclose(converted[1], tuple(reversed(points)), atol=1e-9)
+
+def test_missing_trajectory_stays_none():
+    op = NativeOp("gpi", (0,), phases=(0.0,))
+    native = NativeCircuit(backend=make_info(), num_qubits=1, ops=(op,))
+    step = SimulatedStep(
+        index=1,
+        op=op,
+        qubits=(QubitAngles(1.0, 0.0, 0.0),),
+        virtual_z=(0.0,),
+    )
+    vectorized = vectorizer.vectorize(SimulatedCircuit(native=native, steps=(step,)))
+    assert vectorized.steps[0].trajectory is None

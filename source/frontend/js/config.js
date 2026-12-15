@@ -19,7 +19,7 @@ export const HOST = window.QVIZ_HOST || {};
 export const BOX = 2.6;
 export const SPACING = 3.0;
 
-// The speed of the keyboard movement (WASD, space and left control), as a
+// The speed of the keyboard movement (WASD, space up and Q down), as a
 // fraction of the camera distance per second.
 export const MOVE_SPEED = 1.0;
 
@@ -177,22 +177,83 @@ export const LASER_GATE_STYLES = {
 };
 
 // Didactic physical duration of every native gate, in microseconds. The
-// animation keeps the same proportions as the hardware: a GPI is twice a GPI2
-// and an MS/ZZ gate is three times a GPI2 for a quarter-turn entangling angle.
-// These are order-of-magnitude values for the viewer, not a calibration of a
-// particular machine.
+// default profile keeps the same proportions as the hardware: a GPI is twice
+// a GPI2 and an MS/ZZ gate is three times a GPI2 for a quarter-turn entangling
+// angle. These are order-of-magnitude values for the viewer, not a calibration
+// of a particular machine.
 export const GATE_DURATION_US = {
   gpi2: 20, gpi: 40, ms: 60, zz: 60, virtual_z: 0,
 };
 const MS_REFERENCE_ANGLE = 0.25;
 
-/** Physical duration of a native operation in microseconds. */
-export function gateDurationUs(operation, angle) {
-  const base = GATE_DURATION_US[operation] || 0;
+// Estimated timing profiles of the reference machines, in microseconds. Every
+// profile is a didactic estimate, not a calibration: IonQ publishes roughly
+// 135 us for an Aria single-qubit gate and 600 us for a two-qubit gate, while
+// Quantinuum examples fall in 1-10 us (single) and 100-200 us (two-qubit)
+// ranges and its official documentation does not publish exact gate times.
+// The `didactic` profile is the fallback for unknown or local backends.
+export const TIMING_PROFILES = {
+  didactic: {
+    id: "didactic",
+    estimated: true,
+    gates: { ...GATE_DURATION_US },
+    singleQRangeUs: { min: 20, max: 40 },
+    twoQRangeUs: { min: 60, max: 60 },
+    source: "Didactic order-of-magnitude proportions (not a calibration)",
+  },
+  ionq: {
+    id: "ionq",
+    estimated: true,
+    gates: { gpi2: 135, gpi: 135, ms: 600, zz: 600, virtual_z: 0 },
+    singleQRangeUs: { min: 135, max: 135 },
+    twoQRangeUs: { min: 600, max: 600 },
+    source: "IonQ Aria/Harmony/Forte published system timing (approx. 135 us 1Q, 600 us 2Q)",
+  },
+  quantinuum: {
+    id: "quantinuum",
+    estimated: true,
+    gates: { gpi2: 5.5, gpi: 5.5, ms: 150, zz: 150, virtual_z: 0 },
+    singleQRangeUs: { min: 1, max: 10 },
+    twoQRangeUs: { min: 100, max: 200 },
+    source: "Quantinuum published examples (about 1-10 us 1Q, 100-200 us 2Q); exact gate times are not published",
+  },
+};
+
+/** The estimate timing profile of a backend display name. */
+export function timingProfileFor(backend) {
+  const name = String(backend || "").toLowerCase();
+  if (name.includes("quantinuum")) return TIMING_PROFILES.quantinuum;
+  const ionq = name.includes("ionq") || name.includes("aria")
+    || name.includes("harmony") || name.includes("forte");
+  return ionq ? TIMING_PROFILES.ionq : TIMING_PROFILES.didactic;
+}
+
+/**
+ * Estimated physical duration of a native operation in microseconds, using a
+ * timing profile, a backend display name, or the didactic fallback.
+ */
+export function gateDurationUs(operation, angle, profileOrBackend = null) {
+  const profile = typeof profileOrBackend === "string"
+    ? timingProfileFor(profileOrBackend)
+    : profileOrBackend || TIMING_PROFILES.didactic;
+  const base = (profile.gates && profile.gates[operation]) ?? GATE_DURATION_US[operation] ?? 0;
   if ((operation === "ms" || operation === "zz") && typeof angle === "number") {
     return base * Math.max(0.25, Math.abs(angle) / MS_REFERENCE_ANGLE);
   }
   return base;
+}
+
+/**
+ * Physical laser phase of a logical native phase, in radians.
+ *
+ * A VirtualZ rotation advances the phase reference of the later gates, so the
+ * hardware pulse uses `phi_logical - virtual_z[q]` (spec.md §6.1). The sign
+ * is verified against the native gate matrices.
+ */
+export function physicalPhase(logicalPhase, virtualZ) {
+  const logical = Number.isFinite(logicalPhase) ? logicalPhase : 0;
+  const accumulated = Number.isFinite(virtualZ) ? virtualZ : 0;
+  return logical - accumulated;
 }
 
 // Playback speed choices. They scale the visual pulse and the time bar without

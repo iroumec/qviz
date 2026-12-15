@@ -291,11 +291,12 @@ Es el único punto de acoplamiento con el frontend. **No se cambia sin acuerdo d
 | `initial_fidelity`     | `100 · (1 − spam_error)` del perfil de ruido                                                                                                                                                                                                                                                      |
 | `step`                 | Índice desde 1, consecutivo. La lista se ordena por `step`                                                                                                                                                                                                                                        |
 | `operation`            | En minúsculas. **[decisión]** `virtual_z`, no `virtualZ`, para no mezclar mayúsculas en un enum                                                                                                                                                                                                    |
-| `phases`               | **Fases lógicas** (las del circuito con VirtualZ explícitos), no la fase física del láser. La fase del láser sería φ − `virtual_z[q]` y se puede mostrar como dato educativo. El signo **−** está verificado contra las matrices; el ejemplo de la doc de IonQ usa **+** (ver `ionq_native_gates.md` §2.3) |
+| `phases`               | **Fases lógicas** (las del circuito con VirtualZ explícitos), no la fase física del láser. La fase física se muestra como dato educativo: `φ_física = φ_lógica − virtual_z[q]`. El signo **−** está verificado contra las matrices; el ejemplo de la doc de IonQ usa **+** (ver `ionq_native_gates.md` §2.3). `VirtualZ` no dispara haz: es un cambio de marco de referencia por software |
 | `targets`              | Índices de qubit compactados (0 … total_qubits−1)                                                                                                                                                                                                                                                 |
 | `angle`                | θ en turnos, normalizado a [0, 0.25] (ver M2)                                                                                                                                                                                                                                                     |
+| `trajectory`           | **Opcional, solo `ms` y `zz`.** Lista paralela a `targets`: una secuencia de al menos 2 muestras `[x, y, z]` por qubit target, uniformes en el ángulo del pulso e incluyendo el inicio y el final. Las muestras son el estado de Bloch reducido exacto durante la compuerta; la última coincide con `states` del paso. El JSON viejo sin `trajectory` sigue siendo válido y el visor interpola entre `states` anterior y posterior como respaldo. Prohibido en `gpi`, `gpi2` y `virtual_z` (schema estricto) |
 | `cumulative_fidelity` | Fidelidad global después del paso (§7 M5)                                                                                                                                                                                                                                                         |
-| `states`               | Vector de Bloch reducido por qubit, con \|v\| ≤ 1 (\|v\| < 1 si hay entrelazamiento)                                                                                                                                                                                                              |
+| `states`               | Vector de Bloch reducido por qubit **después del paso**, con \|v\| ≤ 1 (\|v\| < 1 si hay entrelazamiento). No es el estado durante el pulso: para eso está `trajectory`                                                                                                                                  |
 | `vibration`            | Amplitud de oscilación normalizada [0, 1] por qubit. Vale 0 si el error está por debajo de `VIBRATION_THRESHOLD`. El frontend la mapea a ángulo                                                                                                                                                   |
 | `cumulative_cost`     | Costo estimado acumulado en **USD** para `shots` shots en el hardware de referencia (§7 M5). **[decisión]** USD y no créditos de Qollab                                                                                                                                                           |
 | `probabilities`        | `[(1+z)/2, (1−z)/2]` por qubit                                                                                                                                                                                                                                                                    |
@@ -304,6 +305,8 @@ Es el único punto de acoplamiento con el frontend. **No se cambia sin acuerdo d
 | `fidelities`           | Fidelidad por qubit en %, empieza en 100                                                                                                                                                                                                                                                          |
 
 Los campos que no aplican **se omiten** (no van como `null`). Los floats se redondean a `JSON_DECIMALS = 6` y `-0.0` se escribe como `0.0`.
+
+`trajectory` se agregó como campo opcional aditivo del contrato (aprobado por el equipo): cada paso `ms`/`zz` trae `TRAJECTORY_SAMPLES = 25` muestras por target (mínimo 2), con la última igual al estado post-paso de `states`. Un JSON legado sin `trajectory` valida y el visor conserva la interpolación anterior; los pasos de una sola compuerta y `virtual_z` no pueden traerlo.
 
 > El requerimiento escribía `acumulative_*`. **[resuelto]** El contrato usa el prefijo `cumulative_*` (por ejemplo `cumulative_fidelity`, `cumulative_cost`) y la operación `virtual_z` en snake_case.
 
@@ -443,6 +446,7 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 - `simulate(native) -> SimulatedCircuit`: statevector de NumPy con forma `(2,)*n`, inicializado en |0…0⟩. Cada op se aplica contrayendo su matriz con los ejes de sus targets (se transpone el estado para ponerlos primero y se multiplica). Con el orden little-endian, el qubit q corresponde al eje `n−1−q`.
 - Después de cada op, para cada qubit **target** (los demás conservan su descripción anterior: una unitaria sobre unos qubits no cambia el estado reducido del resto, y así cada paso cuesta el trabajo de uno o dos qubits): la matriz densidad reducida ρ_q (traza parcial) da x = 2·Re ρ01, y = −2·Im ρ01, z = ρ00 − ρ11, y de ahí se calculan r, θ y φ. El vectorizer convierte de vuelta a cartesianas. Se pasa por ángulos porque así lo pide el diagrama de actividad y porque la UI muestra θ y φ.
 - VirtualZ se aplica como RZ real sobre el estado, así el vector gira en Z (es el "click" del VirtualZ). `virtual_z[q]` acumula λ módulo 2π.
+- Para `ms` y `zz`, `simulate` muestrea la trayectoria exacta de los dos targets: `TRAJECTORY_SAMPLES = 25` puntos uniformes en el ángulo del pulso (incluidos inicio y fin) evolucionando la matriz densidad reducida del par de 4×4 con unitarias parciales; la última muestra se toma del estado exacto post-paso. `trajectory` queda paralela a `op.targets` y ausente en las demás compuertas.
 - `simulate` solo calcula el statevector exacto; la tomografía (M8) se elige en `compiler`, antes de llamarla.
 
 **Tests:**
@@ -461,6 +465,7 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 
 - x = r·sinθ·cosφ, y = r·sinθ·sinφ, z = r·cosθ. `probabilities = [(1+z)/2, (1−z)/2]`.
 - Recorta r a ≤ 1 si hay error numérico.
+- Convierte también cada muestra de `trajectory` (si existe) a cartesianas, conservando la forma paralela a `targets`.
 
 **Tests:** ida y vuelta (cartesianas → esféricas → cartesianas) sobre puntos aleatorios, polos, origen y ecuador. Las probabilidades suman 1 y están en [0, 1].
 
@@ -479,6 +484,7 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
   - `cumulative_fidelity = cumulative_fidelity_prev · f · Π_{q inactivo}(1 − idle_error_per_step)`.
   - `cumulative_cost += shots · price(op)`, con price = 0 para virtual_z.
   - `vibration[q] = e_q` si `e_q = 1 − fidelities[q]/100 ≥ VIBRATION_THRESHOLD` (config, por defecto 0.01); si no, 0.
+  - `trajectory` se propaga sin cambios a `MeasuredStep` (solo existe en `ms`/`zz`).
 
 **Tests:** valores calculados a mano para un circuito de 3 ops; monotonía (la fidelidad nunca sube, costo e inactividad nunca bajan); `virtual_z` no cambia ni la fidelidad ni la inactividad; el umbral se respeta en ambos sentidos; el perfil `ideal` da todo 100 y costo 0.
 
@@ -488,7 +494,7 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 
 **Objetivo:** cerrar el pipeline: `compile(backend, qc)` devuelve el dict del contrato §6 y `export` lo serializa.
 
-- `formatter.format(measured) -> dict`: arma exactamente las claves de §6, omite los campos que no aplican y redondea a `JSON_DECIMALS`.
+- `formatter.format(measured) -> dict`: arma exactamente las claves de §6, omite los campos que no aplican (incluido `trajectory` fuera de `ms`/`zz`) y redondea a `JSON_DECIMALS`, también las muestras anidadas de `trajectory`.
 - `exporter.export(data, path=None) -> str`: un JSON con sangría de 2 espacios en el que las listas simples (números, textos o listas de ellos, como `states` o `targets`) van en una sola línea, con `ensure_ascii=False` y `allow_nan=False` (un `NaN` o infinito no es JSON válido y lanza `ValueError`), y si hay `path` lo escribe (en Qollab el archivo dura solo lo que dura la corrida).
 - `compiler.compile(...)`: descomenta y completa el pipeline de §3.1.
 - `documentation/schema/visualization.schema.json` (JSON Schema draft 2020-12) con los tipos, rangos, campos condicionales por `operation` y largos de listas iguales a `total_qubits`.
@@ -592,6 +598,20 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 - **Código:** `source/frontend/js/config.js` agrega `LASER_GATE_STYLES` (formas, radio, energía, beat, velocidad y brillo por compuerta) y `laserTintFor`; `source/frontend/js/laser.js` aplica color y onda por uniformes (`applyLaserPulse`), `laserPulseFor` incluye el estilo y `LASER_PULSE_SPEED` se elimina (lo reemplaza la velocidad del estilo); `source/shaders/laser.frag` suma `uLaserRadius`, `uLaserEnergy`, `uLaserForm`, `uLaserBeat` y `uLaserStrength` con `wavePattern()` (portador con rizo Rabi para GPI/GPI2, batido MS para MS, batido cruzado modulado para ZZ); `data.js` llama a `applyLaserPulse`. VirtualZ no dispara láser. La variable de salida del shader se llama `level` y no `output`, que es palabra reservada de GLSL ES y hacía fallar la compilación (los haces quedaban invisibles).
 - **Duraciones:** se mantienen las didácticas (`GATE_DURATION_US`: GPI2 20 µs, GPI 40 µs, MS/ZZ 60 µs escalado por ángulo, VirtualZ 0) y se documenta que no son la calibración de una máquina: IonQ Aria ronda 135 µs (1Q) y 600 µs (2Q); Quantinuum da ejemplos de 1–10 µs y 100–200 µs sin publicar tiempos exactos.
 - **Tests y docs:** `source/tests/test_package_qollab.py` verifica que los uniformes del shader existan en `laser.js`, que las formas por compuerta sean distintas y que el tinte Yb/neutro sea el esperado; `apparatus.qmd` (§Lasers y §Timing), `viewer.qmd` y `architecture.qmd` documentan mecanismos, formas, tintes, tiempos y fuentes (IonQ native gates y Aria, Quantinuum H2, AQT); `memory.md` al día. `make qollab` sigue por debajo de 100 archivos.
+
+---
+
+### Visor — Trayectoria exacta, fase física y perfiles de tiempo
+
+**Objetivo:** mostrar la evolución exacta durante las compuertas de dos qubits, distinguir la fase física del láser de la fase lógica y usar perfiles de tiempos por backend, sin romper la compatibilidad del contrato ni el modo independiente/Qollab.
+
+- **Contrato aditivo aprobado:** `trajectory` opcional en cada paso `ms`/`zz`, paralelo a `targets`, con muestras `[x, y, z]` uniformes en el ángulo del pulso (incluye inicio y fin; la última coincide con `states`). `TRAJECTORY_SAMPLES = 25` en `config.py` (mínimo 2). El schema es estricto: `trajectory` prohibido en `gpi`, `gpi2` y `virtual_z`; un JSON legado sin el campo sigue validando. `states` sigue siendo el estado post-paso.
+- **Backend:** `SimulatedStep`, `VectorizedStep` y `MeasuredStep` llevan `trajectory` opcional; `simulator` muestrea la densidad reducida del par con unitarias parciales 4×4 y cierra con el estado exacto post-paso; `vectorizer` convierte a cartesianas; `metrics` propaga; `formatter` emite y redondea (con `-0.0` normalizado). `simulator` solo agrega trayectoria para `ms`/`zz` con `angle`.
+- **Fase física:** el visor muestra fases lógicas y físicas por target con `φ_física = φ_lógica − virtual_z[q]` (`physicalPhase` en `config.js`), explica la fórmula en el paso (como MathML inline vía `physicalPhaseMath`, no texto plano con guiones bajos) y que `VirtualZ` no dispara haz porque es software. El eje de la esfera de Bloch queda en la fase lógica porque `states` viven en ese marco. La documentación Quarto usa LaTeX para la fórmula.
+- **Cámara:** `WASD` en el plano horizontal, `Space` arriba y `Q` abajo; nunca se usa `Ctrl` como tecla de movimiento ni se capturan eventos con Ctrl/Alt/Meta, así `Ctrl+W` sigue siendo del navegador. Un clic con puntero desenfoca el botón para que `Space` no vuelva a activar `reset` u otro control (el foco alcanzado con Tab conserva Enter/Space).
+- **Perfiles de tiempo:** `TIMING_PROFILES` en `config.js` define `didactic` (por defecto/fallback), `ionq` y `quantinuum`, todos marcados como **estimados** y con rangos publicados/rangos de ejemplos (IonQ Aria ~135 µs 1Q / ~600 µs 2Q; Quantinuum ~1–10 µs / ~100–200 µs; Quantinuum no publica tiempos exactos). `gateDurationUs` toma `operation`, `angle` y perfil/backend; `timing.js` calcula duración, acumulado e inactivo; `laserPulseFor` muestra la duración del perfil pero mantiene la proporción visual didáctica para que la animación sea usable. El panel y la fila de detalles de simulación etiquetan perfil, estimación, rangos y fuente.
+- **Trayectoria en el visor:** `motion.js` agrega `makeTrajectoryMotion` con interpolación lineal entre muestras durante el pulso; `data.js` usa `step.trajectory` para los targets de MS/ZZ y cae a la interpolación anterior si falta (por ejemplo el demo).
+- **Tests y docs:** `source/tests/test_simulator.py`, `test_vectorizer.py`, `test_metrics.py`, `test_formatter.py`, `test_compile.py` (schema, golden y legado) y `test_package_qollab.py` (perfiles, fase física, interpolación y textos del visor). Documentado en `documentation/schema/visualization.schema.json`, `documentation/docs/concepts/json-contract.qmd`, `frontend/apparatus.qmd`, `frontend/viewer.qmd`, `frontend/architecture.qmd` y páginas de módulos; `golden/bell_basic.json` regenerado.
 
 ---
 
