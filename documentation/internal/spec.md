@@ -584,6 +584,17 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 
 ---
 
+### Visor — Láseres por compuerta (solo visor)
+
+**Objetivo:** que cada compuerta nativa se distinga por la **forma de onda** de su haz láser, no solo por el color y la duración, sin tocar el contrato JSON ni el backend.
+
+- **Investigación:** IonQ (Aria, Harmony y Forte) y Quantinuum H2 usan qubits hiperfinos de $^{171}\mathrm{Yb}^+$ con luz Raman de 355 nm; IonQ direcciona con AOMs multicanal (Aria) o AODs (Forte) y Quantinuum con haces Raman enfocados en zonas de compuerta QCCD (`R_xy`/`U1q`, `R_z` virtual, `ZZ`/`R_zz`, `SU(4)`). AQT/Innsbruck usan $^{40}\mathrm{Ca}^+$ como qubit óptico (`4S_{1/2}`–`3D_{5/2}`, 729 nm) con un solo haz, no un par Raman. El color físico no cambia entre compuertas: GPI/GPI2 son un portador resonante que difiere en ángulo, área de pulso y duración; MS/ZZ es un batido bicromático cerca de las bandas laterales roja y azul; VirtualZ es una fase de software. Las formas de onda del visor son **esquemáticas** (la paleta sigue monocroma). La especie de Forte es Yb (no Ba): se elimina el tinte verde y Aria/Harmony/Forte comparten el violeta tenue; un backend desconocido queda neutro.
+- **Código:** `source/frontend/js/config.js` agrega `LASER_GATE_STYLES` (formas, radio, energía, beat, velocidad y brillo por compuerta) y `laserTintFor`; `source/frontend/js/laser.js` aplica color y onda por uniformes (`applyLaserPulse`), `laserPulseFor` incluye el estilo y `LASER_PULSE_SPEED` se elimina (lo reemplaza la velocidad del estilo); `source/shaders/laser.frag` suma `uLaserRadius`, `uLaserEnergy`, `uLaserForm`, `uLaserBeat` y `uLaserStrength` con `wavePattern()` (portador con rizo Rabi para GPI/GPI2, batido MS para MS, batido cruzado modulado para ZZ); `data.js` llama a `applyLaserPulse`. VirtualZ no dispara láser. La variable de salida del shader se llama `level` y no `output`, que es palabra reservada de GLSL ES y hacía fallar la compilación (los haces quedaban invisibles).
+- **Duraciones:** se mantienen las didácticas (`GATE_DURATION_US`: GPI2 20 µs, GPI 40 µs, MS/ZZ 60 µs escalado por ángulo, VirtualZ 0) y se documenta que no son la calibración de una máquina: IonQ Aria ronda 135 µs (1Q) y 600 µs (2Q); Quantinuum da ejemplos de 1–10 µs y 100–200 µs sin publicar tiempos exactos.
+- **Tests y docs:** `source/tests/test_package_qollab.py` verifica que los uniformes del shader existan en `laser.js`, que las formas por compuerta sean distintas y que el tinte Yb/neutro sea el esperado; `apparatus.qmd` (§Lasers y §Timing), `viewer.qmd` y `architecture.qmd` documentan mecanismos, formas, tintes, tiempos y fuentes (IonQ native gates y Aria, Quantinuum H2, AQT); `memory.md` al día. `make qollab` sigue por debajo de 100 archivos.
+
+---
+
 ### Extras (solo la parte de backend, después del MVP)
 
 | Extra                                    | Qué falta en el backend                                                                 |

@@ -13,7 +13,7 @@ import {
   OUT_URL,
   VIRTUAL_Z_MS,
 } from "./config.js";
-import { laserColorFor, laserPulseFor } from "./laser.js";
+import { applyLaserPulse, laserPulseFor } from "./laser.js";
 import { startIntro } from "./horizontal.js";
 import { gateRotation, makeMotion, wrapAngle } from "./motion.js";
 import { playGateSound, stopGateSounds } from "./sound.js";
@@ -281,13 +281,6 @@ function configureGate(step, pulse, now) {
     : { targets: [], start: 0, end: 0, operation: "", angle: 0 };
 }
 
-function applyLaserColor(pulse) {
-  if (!state.three.laserMesh) return;
-  state.three.laserMesh.material.uniforms.uLaserColor.value.copy(
-    pulse ? pulse.color : laserColorFor(state.data.backend)
-  );
-}
-
 function updateQubitSnapshot(qubit, vector, q, step, targets) {
   qubit.target = vector;
   qubit.isTarget = targets.has(q);
@@ -399,7 +392,7 @@ function beginStep(step, forward, instant) {
   stopGateSounds();
   if (step && forward && !instant) playGateSound(step.operation, state.pulseMs);
   configureGate(step, pulse, now);
-  applyLaserColor(pulse);
+  applyLaserPulse(pulse);
   return { now, scale, pulse, virtualZ };
 }
 

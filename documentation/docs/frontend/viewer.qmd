@@ -48,9 +48,9 @@ mesh, with its own shaders (`laser.vert` and `laser.frag`): a box that bounds th
 segment is raymarched, and the glow is computed from the distance to the beam
 axis. One box is placed per ion, with the same instance matrix as its sphere, so
 the beam is centred on its own ion. The scene is monochrome, so the colour of a
-species is a faint tint of warm white: ytterbium (Aria, Harmony) leans violet,
-barium (Forte) leans green, and a backend without a species stays neutral. The
-beam is cut by the two uniforms
+species is a faint tint of warm white: the current IonQ systems (Aria, Harmony
+and Forte) are ytterbium, so they share a faint violet tint, and a backend
+without a known species stays neutral. The beam is cut by the two uniforms
 `uLaserMinY` and `uLaserMaxY`, which are set from `source/frontend/js/config.js`
 (`LASER_MIN_Y` and `LASER_MAX_Y`), so that it meets the lens exactly. `LASER_MAX_Y` is `LENS_Y`, so it follows the height of the device.
 
@@ -77,19 +77,35 @@ physical duration of the gate (`GATE_DURATION_US` in `config.js`): GPI2 is the
 The two-qubit entanglers fire both targets with a colour of their own (muted
 sand), so a two-qubit gate is told apart from a single-qubit one.
 
-| Gate | Ions | Colour | Physical duration | Visual length at 1× |
-| --- | --- | --- | --- | --- |
-| GPI2 | target | species colour | 20 µs | `LASER_PULSE_MS` (650 ms) |
-| GPI | target | species colour | 40 µs | 2 × `LASER_PULSE_MS` (1300 ms) |
-| MS, ZZ | both targets | `LASER_ENTANGLER_COLOR` (muted sand) | 60 µs × `angle` / 0.25 (at least 15 µs) | `LASER_PULSE_MS` × duration / 20 µs |
-| VirtualZ | none | — | 0 µs | a ring cue for `VIRTUAL_Z_MS` |
+Each gate also has a schematic **waveform** in the beam shader. These are visual
+signatures of the physical mechanism, not literal wavelength maps: the real
+lasers keep the same colour and differ in pulse area, detuning and modulation
+(see [The apparatus and its sources](apparatus.qmd#sec-lasers)).
 
-The species colour is a faint violet for ytterbium (Aria, Harmony), a faint green
-for barium (Forte) and neutral when the species is unknown; it is returned by `laserColorFor`
-in `source/frontend/js/laser.js`. The length and the colour of every pulse are returned
-by `laserPulseFor` in the same file, from the constants in
-`source/frontend/js/config.js`. The pulse has a flat top: it rises and falls in the
-first and last 15 % of its length.
+| Gate | Ions | Colour | Waveform | Physical duration | Visual length at 1× |
+| --- | --- | --- | --- | --- | --- |
+| GPI2 | target | species tint | focused carrier with a fine Rabi ripple | 20 µs | `LASER_PULSE_MS` (650 ms) |
+| GPI | target | species tint | same focused carrier, wider, brighter and twice as long | 40 µs | 2 × `LASER_PULSE_MS` (1300 ms) |
+| MS | both targets | `LASER_ENTANGLER_COLOR` (muted sand) | wide beam whose envelope beats along the optical axis | 60 µs × `angle` / 0.25 (at least 15 µs) | `LASER_PULSE_MS` × duration / 20 µs |
+| ZZ | both targets | `LASER_ENTANGLER_COLOR` (muted sand) | amplitude-modulated, phase-insensitive crossed beat | 60 µs × `angle` / 0.25 (at least 15 µs) | `LASER_PULSE_MS` × duration / 20 µs |
+| VirtualZ | none | — | no laser | 0 µs | a ring cue for `VIRTUAL_Z_MS` |
+
+The species tint is a faint violet for ytterbium (Aria, Harmony and Forte) and
+neutral when the species is unknown; `laserTintFor` in
+`source/frontend/js/config.js` returns it. The **waveforms** are driven by
+`LASER_GATE_STYLES` in the same file and applied by `applyLaserPulse` in
+`source/frontend/js/laser.js` through the uniforms `uLaserRadius`,
+`uLaserEnergy`, `uLaserForm`, `uLaserBeat`, `uPulseSpeed` and `uLaserStrength`
+of `laser.frag`. The length and the colour of every pulse are returned by
+`laserPulseFor` in `laser.js`. The pulse has a flat top: it rises and falls in
+the first and last 15 % of its length.
+
+The durations are didactic order-of-magnitude values, not a calibration of a
+particular machine. IonQ publishes roughly 135 µs for an Aria single-qubit gate
+and 600 µs for a two-qubit gate, while Quantinuum gate examples are in the
+1–10 µs single-qubit and 100–200 µs two-qubit ranges and its official
+documentation does not publish exact gate times (see
+[The apparatus and its sources](apparatus.qmd#sec-timing-cues)).
 
 The **Time** selector in the top bar (`TIME_SCALES`: 0.25×, 0.5×, 1×, 2×)
 scales the animation length, the VirtualZ ring, the gate time bar and the
@@ -356,9 +372,9 @@ of the chain.
   turns from the previous `virtual_z` value of the qubit to the new one.
 - A volumetric **laser beam** above each ion, from the lens down to the ion. It
   is dark by default and fires only for the target ions of a native gate: the
-  species tint for GPI and GPI2, and a muted-sand colour for MS and ZZ; the
-  visual length follows the didactic physical duration (see the laser paragraph
-  above).
+  species tint for GPI and GPI2, a muted-sand colour for MS and ZZ, and a
+  distinct schematic waveform per gate; the visual length follows the didactic
+  physical duration (see the laser paragraph above).
 - The probability `p(|1⟩)` of each qubit — the probability of measuring **1**,
   not 0 — is shown with a bar in the **Probabilities** panel.
 - A **Simulation details** panel on the left shows the model (with the ion
@@ -768,7 +784,7 @@ holds the style, and the script starts at `source/frontend/js/main.js`.
 | `js/demo.js` | The small example embedded in the page. |
 | `js/shaders.js` | Loads the ten shader sources (the spheres, the lens, the laser, the phonon bus and the guide rail). |
 | `js/three-addons.js` | Loads the three.js addons, with a fallback. |
-| `js/laser.js` | Loads the laser model, and builds the volumetric beams and their colour; `laserPulseFor` maps gate operation, angle and time scale to the pulse length. |
+| `js/laser.js` | Loads the laser model, builds the volumetric beams, and applies the colour and gate waveform of each pulse (`applyLaserPulse`); `laserPulseFor` maps gate operation, angle and time scale to the pulse length. |
 | `js/timing.js` | Physical gate durations, accumulated and idle time, the gate-time bar and the playback speed (`setTimeScale`). |
 | `js/phase.js` | The phase axis, arrow tip and focus spot of single-qubit gates and the VirtualZ ring marker. |
 | `js/phonon.js` | Builds the phonon bus and runs the axial normal-mode mode and jiggle, and the synchronized halo of a two-qubit gate. |

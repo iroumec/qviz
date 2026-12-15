@@ -486,6 +486,61 @@ def test_the_laser_gain_reaches_the_beam_shader():
     assert [name for name in uniforms if f"{name}:" not in laser] == []
 
 
+def test_the_laser_shader_does_not_declare_reserved_glsl_names():
+    shader = (_ROOT / "source" / "shaders" / "laser.frag").read_text(encoding="utf-8")
+    # Reserved in GLSL ES: using one as a variable makes the shader fail to
+    # compile, and the viewer silently loses every beam.
+    reserved = {
+        "output", "input", "filter", "sample", "common", "partition", "active",
+        "resource", "patch", "subroutine", "precise", "asm", "class", "union",
+        "enum", "typedef", "template", "this", "packed", "goto", "switch",
+        "default", "inline", "volatile", "public", "static", "extern",
+        "interface", "long", "short", "double", "half", "fixed", "unsigned",
+        "superp", "sizeof", "cast", "namespace", "using",
+    }
+    declarations = re.findall(
+        r"^\s*(?:const\s+)?(?:float|int|bool|vec[234]|mat[234])\s+(\w+)",
+        shader,
+        re.M,
+    )
+    assert set(declarations).isdisjoint(reserved)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_every_gate_has_its_own_laser_waveform_and_backend_tint(tmp_path):
+    config = _ROOT / "source" / "frontend" / "js" / "config.js"
+    script = tmp_path / "laser.mjs"
+    script.write_text(
+        f"""
+globalThis.window = {{}};
+const c = await import({_js_url(config)});
+const styles = c.LASER_GATE_STYLES;
+const keys = Object.keys(styles).sort();
+const forms = Object.fromEntries(keys.map((key) => [key, styles[key].form]));
+const distinct = new Set(keys.map((key) => JSON.stringify(styles[key]))).size;
+console.log(JSON.stringify({{
+  keys,
+  forms,
+  distinct,
+  aria: c.laserTintFor("IonQ Aria 1"),
+  harmony: c.laserTintFor("IonQ Harmony 1"),
+  forte: c.laserTintFor("IonQ Forte 1"),
+  local: c.laserTintFor("Basic simulator"),
+}}));
+""",
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        ["node", str(script)], capture_output=True, text=True, check=True
+    )
+    got = json.loads(result.stdout.strip().splitlines()[-1])
+    assert got["keys"] == ["gpi", "gpi2", "ms", "zz"]
+    assert got["forms"] == {"gpi": 0, "gpi2": 0, "ms": 1, "zz": 2}
+    assert got["distinct"] == 4, "every waveform must differ, even within a form"
+    assert got["aria"] == got["harmony"] == got["forte"], "IonQ systems are ytterbium"
+    assert got["local"] != got["aria"], "an unknown backend stays neutral"
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_the_view_options_have_profiles_that_are_kept_and_checked(tmp_path):
     js = _ROOT / "source" / "frontend" / "js"

@@ -10,11 +10,12 @@ import {
   LASER_BOX,
   LASER_MIN_Y,
   LENS_Y as LASER_MAX_Y,
-  LASER_PULSE_SPEED,
   LASER_PULSE_MS,
   LASER_ENTANGLER_COLOR,
+  LASER_GATE_STYLES,
   GATE_DURATION_US,
   gateDurationUs,
+  laserTintFor,
 } from "./config.js";
 import { state } from "./state.js";
 
@@ -144,37 +145,46 @@ export async function loadLaserModel() {
   }
 }
 
-/**
- * The colour of the laser, from the trapped-ion species of the backend.
- *
- * The scene is monochrome, so the species colours are kept as a faint tint of a
- * warm white: ytterbium (Aria, Harmony) leans violet, barium (Forte) leans green,
- * and a backend without a species stays neutral. A two-qubit gate uses the
- * muted sand of the entangler instead (see ``laserPulseFor``).
- */
-export function laserColorFor(backend) {
-  const name = String(backend || "").toLowerCase();
-  if (name.includes("forte")) return new THREE.Color(0.82, 0.88, 0.83);
-  if (name.includes("aria") || name.includes("harmony")) {
-    return new THREE.Color(0.9, 0.86, 0.93);
-  }
-  return new THREE.Color(0.88, 0.88, 0.88);
+/** The colour of the laser, from the trapped-ion species of the backend. */
+function laserColorFor(backend) {
+  return new THREE.Color(...laserTintFor(backend));
+}
+
+// The uniforms that carry the colour and the gate-specific wave of a pulse.
+function applyPulseUniforms(uniforms, pulse) {
+  const style = pulse ? pulse.style : LASER_GATE_STYLES.gpi2;
+  uniforms.uLaserColor.value.copy(pulse ? pulse.color : laserColorFor(state.data.backend));
+  uniforms.uLaserRadius.value = style.radius;
+  uniforms.uLaserEnergy.value = style.energy;
+  uniforms.uLaserForm.value = style.form;
+  uniforms.uLaserBeat.value = style.beat;
+  uniforms.uPulseSpeed.value = style.speed;
+  uniforms.uLaserStrength.value = style.strength;
+}
+
+/** Apply the colour and wave of the pulse of the current step to the beams. */
+export function applyLaserPulse(pulse) {
+  if (!state.three.laserMesh) return;
+  applyPulseUniforms(state.three.laserMesh.material.uniforms, pulse);
 }
 
 /**
  * The pulse of one native operation, or ``null`` when it fires no laser.
  *
- * The colour is the species tint of the backend (see ``laserColorFor``) for the
- * single-qubit gates, and the entangler colour (muted sand) for the two-qubit
- * gates. The visual length is proportional to the physical duration of the
- * gate: GPI2 is ``LASER_PULSE_MS`` (20 us), GPI twice that (40 us), and MS/ZZ
- * three times for a quarter-turn angle (60 us), scaled by ``angle`` when it is
+ * The colour is the species tint of the backend for the single-qubit gates and
+ * the muted sand of the entangler for the two-qubit gates. Each gate also has
+ * its own waveform (see ``LASER_GATE_STYLES``): a focused carrier for GPI/GPI2,
+ * a beating bichromatic wave for MS and an amplitude-modulated wave for ZZ.
+ * The visual length is proportional to the physical duration of the gate:
+ * GPI2 is ``LASER_PULSE_MS`` (20 us), GPI twice that (40 us), and MS/ZZ three
+ * times for a quarter-turn angle (60 us), scaled by ``angle`` when it is
  * present. ``timeScale`` multiplies the animation length only. VirtualZ fires
  * nothing.
  */
 export function laserPulseFor(operation, backend, angle, timeScale = 1) {
   const scale = Number.isFinite(timeScale) && timeScale > 0 ? timeScale : 1;
-  if (operation === "gpi" || operation === "gpi2" || operation === "ms" || operation === "zz") {
+  const style = LASER_GATE_STYLES[operation];
+  if (style) {
     const reference = GATE_DURATION_US.gpi2;
     const durationUs = gateDurationUs(operation, angle);
     const color = operation === "ms" || operation === "zz"
@@ -184,6 +194,7 @@ export function laserPulseFor(operation, backend, angle, timeScale = 1) {
       color,
       durationUs,
       ms: (LASER_PULSE_MS * durationUs / reference) * scale,
+      style,
     };
   }
   return null;
@@ -222,15 +233,21 @@ export function createLaserBeams(n) {
     new THREE.InstancedBufferAttribute(new Float32Array(n), 1)
   );
 
+  const style = LASER_GATE_STYLES.gpi2;
   const material = new THREE.ShaderMaterial({
     uniforms: {
       iTime: { value: 0 },
       uLaserColor: { value: laserColorFor(state.data ? state.data.backend : "") },
-      uPulseSpeed: { value: LASER_PULSE_SPEED },
+      uPulseSpeed: { value: style.speed },
       uLaserMinY: { value: LASER_MIN_Y },
       uLaserMaxY: { value: LASER_MAX_Y },
       uLaserActive: { value: 1.0 },
       uLaserGain: { value: 1.0 },
+      uLaserRadius: { value: style.radius },
+      uLaserEnergy: { value: style.energy },
+      uLaserForm: { value: style.form },
+      uLaserBeat: { value: style.beat },
+      uLaserStrength: { value: style.strength },
     },
     vertexShader: state.shaders.laserVert,
     fragmentShader: state.shaders.laserFrag,

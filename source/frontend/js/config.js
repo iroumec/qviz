@@ -131,13 +131,50 @@ export const RAIL_FRAG_URL = "../shaders/rail.frag";
 // and tripled for a quarter-turn MS/ZZ, then scaled by the playback speed.
 export const LASER_MIN_Y = 0.0;
 export const LASER_BOX = 0.6;
-export const LASER_PULSE_SPEED = 0.0;
 export const LASER_PULSE_MS = 650;
 
 // The colour of the two-qubit entangler laser (MS and ZZ), in linear RGB: a
 // muted sand, so a two-qubit gate is told apart from the cooler white of the
 // single-qubit gates without breaking the grey scale of the scene.
 export const LASER_ENTANGLER_COLOR = [0.95, 0.84, 0.66];
+
+// The monochrome species tints of the single-qubit beams, in linear RGB. The
+// current IonQ systems (Aria, Harmony and Forte) are ytterbium, so they share
+// the faint violet tint; an unknown backend stays neutral. Barium is a future
+// platform and has no tint here.
+const LASER_YTTERBIUM_TINT = [0.9, 0.86, 0.93];
+const LASER_NEUTRAL_TINT = [0.88, 0.88, 0.88];
+
+/** The linear RGB tint of the laser for the species of a backend name. */
+export function laserTintFor(backend) {
+  const name = String(backend || "").toLowerCase();
+  const ytterbium = name.includes("aria") || name.includes("harmony") || name.includes("forte");
+  return ytterbium ? LASER_YTTERBIUM_TINT : LASER_NEUTRAL_TINT;
+}
+
+// The visual signature of each native gate in the volumetric beam shader. They
+// are schematic: the real pulses differ by pulse area, detuning and modulation
+// rather than by colour. A single-qubit carrier (GPI and GPI2, form 0) is a
+// focused beam with a fine Rabi ripple; GPI is wider, brighter and twice as long
+// as GPI2. MS (form 1) is a wide beam whose envelope beats along the optical
+// axis, echoing the bichromatic red/blue sideband drive. ZZ (form 2) is an
+// amplitude-modulated, phase-insensitive pulse with a slower crossed beat. The
+// radius and energy are in scene units; beat is radians per scene unit and
+// speed is radians per second of the shader clock. VirtualZ fires no laser.
+export const LASER_GATE_STYLES = {
+  gpi: {
+    form: 0, radius: 0.026, energy: 0.012, beat: 7.0, speed: 4.2, strength: 1.15,
+  },
+  gpi2: {
+    form: 0, radius: 0.015, energy: 0.006, beat: 10.0, speed: 2.8, strength: 0.85,
+  },
+  ms: {
+    form: 1, radius: 0.034, energy: 0.032, beat: 5.0, speed: 6.0, strength: 1.0,
+  },
+  zz: {
+    form: 2, radius: 0.030, energy: 0.026, beat: 3.2, speed: 3.6, strength: 0.95,
+  },
+};
 
 // Didactic physical duration of every native gate, in microseconds. The
 // animation keeps the same proportions as the hardware: a GPI is twice a GPI2

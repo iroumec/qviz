@@ -120,7 +120,7 @@ are embedded in `main.js`).
 | Pair | Mesh | What it draws |
 | --- | --- | --- |
 | `bloch.vert` / `bloch.frag` | One `InstancedMesh`, one instance per ion | The Bloch sphere: shell, great circles, axes, the state vector and its tip, the halo of an entangled ion, the clay tint of decoherence and the faint warm shell of cross-talk. Per-instance attributes: `instancePsi`, `instanceEntangled`, `instanceDecoherence`, `instanceCrosstalk`. |
-| `laser.vert` / `laser.frag` | One instanced box per ion | A volumetric laser beam, found by ray marching inside the box. `instanceActive` is the intensity of each beam; it is `0` unless the gate of the step fires on that ion. |
+| `laser.vert` / `laser.frag` | One instanced box per ion | A volumetric laser beam, found by ray marching inside the box. `instanceActive` is the intensity of each beam; it is `0` unless the gate of the step fires on that ion. The beam profile is shaped per gate by the `uLaser*` uniforms from `LASER_GATE_STYLES`: focused carrier for GPI/GPI2, beating sideband wave for MS and amplitude-modulated crossed beat for ZZ. |
 | `lens.vert` / `lens.frag` | The lens of each laser head | Glass with a dark base and chromatic edges. |
 | `bus.vert` / `bus.frag` | A tube between the two targets of an MS or ZZ gate | The phonon bus: two waves of different frequency that travel along the tube. |
 | `rail.vert` / `rail.frag` | A thin thread along the chain | The guide rail: a faint steel line that glows muted sand between the two ions of a running two-qubit gate. |
@@ -140,7 +140,7 @@ Each file of the *scene* layer builds one group of objects and exposes a
 
 | Module | Builds |
 | --- | --- |
-| `laser.js` | The laser heads that hang from a rail, the volumetric beams, and the colour and length of the pulse of each gate. |
+| `laser.js` | The laser heads that hang from a rail, the volumetric beams, and the colour, waveform and length of the pulse of each gate. |
 | `phase.js` | The phase axis, arrow tip and focus spot of GPI/GPI2 and the VirtualZ ring marker. |
 | `trap.js` | The surface-electrode trap: substrate with zone seams, ground strip, RF rails, segmented DC electrodes, ceramic carrier, gold pads and traces, wire bonds, clamping screws and copper mount; animates live electrode bias, target and zone feedback and RF pulses. |
 | `phonon.js` | The phonon bus, the axial normal-mode motion and jiggle of the chain, and the synchronized halo after a two-qubit gate. |
@@ -161,12 +161,18 @@ Laser pulses follow the didactic physical gate durations (`GATE_DURATION_US` in
 `config.js`; `timing.js` maps them to accumulated and idle time): GPI2 is the
 20 µs reference and `LASER_PULSE_MS` (650 ms at 1×), GPI is twice, and MS or ZZ
 is three times for a quarter-turn angle, scaled by `angle` when present, with
-the entangling pair in muted sand. The **Time** selector (`TIME_SCALES`) scales
-the visual pulse, the phase and VirtualZ cues, the gate-time bar and the sound,
-but not the physical duration in the step panel. A virtual Z fires no laser,
-because it is a change of the reference frame and not a physical operation; it
-is shown by a turning ring marker on the target. The automatic play waits for
-the pulse to end, so a long entangling gate is not cut.
+the entangling pair in muted sand and its own waveform. These are didactic
+values that keep the relative proportions of the gates, not a calibration of a
+machine: IonQ publishes roughly 135 µs for an Aria single-qubit gate and 600 µs
+for a two-qubit gate, and Quantinuum examples are in the 1–10 µs and 100–200 µs
+ranges. `laserPulseFor` returns the colour, length and
+`LASER_GATE_STYLES` entry of each pulse, and `applyLaserPulse` copies the
+colour and waveform into the beam shader uniforms. The **Time** selector
+(`TIME_SCALES`) scales the visual pulse, the phase and VirtualZ cues, the
+gate-time bar and the sound, but not the physical duration in the step panel. A
+virtual Z fires no laser, because it is a change of the reference frame and not
+a physical operation; it is shown by a turning ring marker on the target. The
+automatic play waits for the pulse to end, so a long entangling gate is not cut.
 
 Purity, crosstalk, physical idle decoherence, the phase axis and the VirtualZ
 ring are derived in the viewer from the existing JSON fields and from the

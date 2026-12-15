@@ -3,9 +3,12 @@
 // is below a radius. `vInstancePos` shifts the ray into the local frame of the
 // ion, so one instanced mesh draws every beam.
 //
-// The values to calibrate by hand are `LASER_RADIUS` (the width of the beam)
-// and `ENERGY_AMPLITUDE` (the deformation of its edge). `uLaserMinY` and
-// `uLaserMaxY` (set from JavaScript) cut the beam between the ion and the lens.
+// The profile of the beam comes from JavaScript: `uLaserRadius` is its base
+// width, `uLaserEnergy` the depth of the gate-specific edge wave, `uLaserForm`
+// selects the carrier (0), MS sideband beat (1) or ZZ amplitude-modulated beat
+// (2), `uLaserBeat` is the spatial frequency, `uPulseSpeed` the rate at which
+// the wave travels and `uLaserStrength` the brightness of the gate. `uLaserMinY`
+// and `uLaserMaxY` cut the beam between the ion and the lens.
 
 uniform float iTime;
 uniform vec3 uLaserColor;
@@ -15,28 +18,40 @@ uniform float uLaserMaxY;
 uniform float uLaserActive;
 // The brightness of the beam, from the "Vista" panel (1 is the default).
 uniform float uLaserGain;
+uniform float uLaserRadius;
+uniform float uLaserEnergy;
+uniform float uLaserForm;
+uniform float uLaserBeat;
+uniform float uLaserStrength;
 
 varying vec3 vWorldPosition;
 varying vec3 vInstancePos;
 varying float vInstanceActive;
 
-const float LASER_RADIUS = 0.02;
 // The beam and its glow fit inside this cylinder. A ray that misses it cannot
 // contribute, so the march starts at the near intersection (or discards it).
 const float BOUND_RADIUS = 0.25;
-const float ENERGY_FREQ = 0.0;
-const float ENERGY_SPEED = 100.0;
-const float ENERGY_AMPLITUDE = 0.05;
 const int MAX_STEPS = 80;
 const float GLOW_INTENSITY = 0.002;
 const float GLOW_SHARPNESS = 0.01;
 const float CORE_INTENSITY = 0.15;
 
+float wavePattern(float y, float phase) {
+    float track = y * uLaserBeat - phase;
+    if (uLaserForm < 0.5) {
+        return 0.6 * sin(track) + 0.25 * sin(track * 2.0 + 1.7);
+    }
+    if (uLaserForm < 1.5) {
+        return sin(track);
+    }
+    return sin(track) * cos(track * 0.5 + phase * 0.35);
+}
+
 float map(vec3 p) {
-    float pulse = sin(iTime * uPulseSpeed) * 0.5 + 0.5;
-    float energy = sin(p.y * ENERGY_FREQ + iTime * ENERGY_SPEED) * ENERGY_AMPLITUDE;
-    float r = LASER_RADIUS + energy * pulse;
-    return length(p.xz) - r;
+    float phase = iTime * uPulseSpeed;
+    float pattern = wavePattern(p.y, phase);
+    float radius = max(uLaserRadius + uLaserEnergy * pattern, uLaserRadius * 0.4);
+    return length(p.xz) - radius;
 }
 
 void main() {
@@ -104,7 +119,8 @@ void main() {
     vec3 baseColor = uLaserColor * glow;
     vec3 coreColor = vec3(1.0, 0.97, 0.92) * pow(glow * CORE_INTENSITY, 2.0);
 
-    vec3 finalColor = (baseColor + coreColor) * intensity * uLaserGain;
+    float level = intensity * uLaserGain * uLaserStrength;
+    vec3 finalColor = (baseColor + coreColor) * level;
 
-    gl_FragColor = vec4(finalColor, min(glow * intensity * uLaserGain, 1.0));
+    gl_FragColor = vec4(finalColor, min(glow * level, 1.0));
 }
