@@ -125,7 +125,6 @@ are embedded in `main.js`).
 | --- | --- | --- |
 | `bloch.vert` / `bloch.frag` | One `InstancedMesh`, one instance per ion | The Bloch sphere: shell, great circles, axes, the state vector and its tip, the halo of an entangled ion, the clay tint of decoherence and the faint warm shell of cross-talk. Per-instance attributes: `instancePsi`, `instanceEntangled`, `instanceDecoherence`, `instanceCrosstalk`. |
 | `laser.vert` / `laser.frag` | One instanced box per ion | A volumetric laser beam, found by ray marching inside the box. `instanceActive` is the intensity of each beam; it is `0` unless the gate of the step fires on that ion. The beam profile is shaped per gate by the `uLaser*` uniforms from `LASER_GATE_STYLES`: focused carrier for GPI/GPI2, beating sideband wave for MS and amplitude-modulated crossed beat for ZZ. |
-| `lens.vert` / `lens.frag` | The lens of each laser head | Glass with a dark base and chromatic edges. |
 | `bus.vert` / `bus.frag` | A tube between the two targets of an MS or ZZ gate | The phonon bus: two waves of different frequency that travel along the tube. |
 | `rail.vert` / `rail.frag` | A thin thread along the chain | The guide rail: a faint steel line that glows muted sand between the two ions of a running two-qubit gate. |
 

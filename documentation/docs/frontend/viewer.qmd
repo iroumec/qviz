@@ -815,9 +815,9 @@ holds the style, and the script starts at `source/frontend/js/main.js`.
 | `js/state.js` | The mutable state of the viewer, in one place. |
 | `js/utils.js` | Small helpers (`showStageMessage`, `escapeHtml`, `setError`). |
 | `js/demo.js` | The small example embedded in the page. |
-| `js/shaders.js` | Loads the ten shader sources (the spheres, the lens, the laser, the phonon bus and the guide rail). |
-| `js/three-addons.js` | Loads the three.js addons, with a fallback. |
-| `js/laser.js` | Loads the laser model, builds the volumetric beams, and applies the colour and gate waveform of each pulse (`applyLaserPulse`); `laserPulseFor` maps gate operation, backend profile, angle and time scale to the estimated duration and visual pulse length. |
+| `js/shaders.js` | Loads the eight shader sources (the spheres, the laser, the phonon bus and the guide rail). |
+| `js/three-addons.js` | Loads the three.js `RoomEnvironment` addon, with a fallback. |
+| `js/laser.js` | Builds the procedural laser heads and volumetric beams, and applies the colour and gate waveform of each pulse (`applyLaserPulse`); `laserPulseFor` maps gate operation, backend profile, angle and time scale to the estimated duration and visual pulse length. |
 | `js/timing.js` | Profile-aware gate durations, accumulated and idle time, the gate-time bar and the playback speed (`setTimeScale`). |
 | `js/phase.js` | The phase axis, arrow tip and focus spot of single-qubit gates and the VirtualZ ring marker; the sphere axis follows the logical phase, while the panel shows the physical phase. |
 | `js/phonon.js` | Builds the phonon bus and runs the axial normal-mode mode and jiggle, and the synchronized halo of a two-qubit gate. |

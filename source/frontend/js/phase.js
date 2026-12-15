@@ -107,13 +107,6 @@ export function createPhaseCues(n) {
   return group;
 }
 
-/** Convert a Bloch equatorial angle to the scene plane (x, z, -y). */
-function axisAngle(phase) {
-  // A rotation of the cue around +Y moves its +X tip to (cos phi, 0, -sin phi),
-  // which is the scene image of the Bloch axis (cos phi, sin phi, 0).
-  return phase;
-}
-
 function cueAlpha(time, start, end, edgeIn, edgeOut) {
   if (!(end > start) || time < start || time > end) return 0;
   const p = (time - start) / (end - start);
@@ -125,7 +118,9 @@ function updateAxisCue(cue, qubit, time) {
     time, qubit.phaseStart || 0, qubit.phaseEnd || 0, 0.12, 0.12
   );
   cue.axis.material.opacity = alpha;
-  cue.axis.rotation.y = axisAngle(qubit.phase || 0);
+  // A rotation of the cue around +Y moves its +X tip to (cos phi, 0, -sin phi),
+  // which is the scene image of the Bloch axis (cos phi, sin phi, 0).
+  cue.axis.rotation.y = qubit.phase || 0;
   cue.axis.children[0].material.opacity = alpha;
   cue.focus.material.opacity = (qubit.focusActive ? alpha : 0) * 0.9;
 }

@@ -5,8 +5,6 @@ import {
   HOST,
   VERT_URL,
   FRAG_URL,
-  LENS_VERT_URL,
-  LENS_FRAG_URL,
   LASER_VERT_URL,
   LASER_FRAG_URL,
   BUS_VERT_URL,
@@ -27,8 +25,6 @@ export async function loadShaders() {
     state.shaders = {
       vert: HOST.shaders.vert,
       frag: HOST.shaders.frag,
-      lensVert: HOST.shaders.lensVert,
-      lensFrag: HOST.shaders.lensFrag,
       laserVert: HOST.shaders.laserVert,
       laserFrag: HOST.shaders.laserFrag,
       busVert: HOST.shaders.busVert,
@@ -41,8 +37,6 @@ export async function loadShaders() {
   const sources = await Promise.all([
     fetchText(VERT_URL),
     fetchText(FRAG_URL),
-    fetchText(LENS_VERT_URL),
-    fetchText(LENS_FRAG_URL),
     fetchText(LASER_VERT_URL),
     fetchText(LASER_FRAG_URL),
     fetchText(BUS_VERT_URL),
@@ -50,9 +44,8 @@ export async function loadShaders() {
     fetchText(RAIL_VERT_URL),
     fetchText(RAIL_FRAG_URL),
   ]);
-  const [vert, frag, lensVert, lensFrag, laserVert, laserFrag, busVert, busFrag, railVert, railFrag] =
-    sources;
+  const [vert, frag, laserVert, laserFrag, busVert, busFrag, railVert, railFrag] = sources;
   state.shaders = {
-    vert, frag, lensVert, lensFrag, laserVert, laserFrag, busVert, busFrag, railVert, railFrag,
+    vert, frag, laserVert, laserFrag, busVert, busFrag, railVert, railFrag,
   };
 }

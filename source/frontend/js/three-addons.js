@@ -1,6 +1,6 @@
-// The three.js addons the viewer needs. Each one is loaded on its own, with a
-// fallback, so that the viewer still starts without the laser and the
-// environment light when an addon cannot be resolved.
+// The three.js addon the viewer needs. It is loaded with a fallback, so that
+// the viewer still starts without the environment light when it cannot be
+// resolved.
 
 import * as THREE from "three";
 
@@ -13,26 +13,7 @@ async function load(importer, fallback) {
   }
 }
 
-export const { OBJLoader } = await load(
-  () => import("three/addons/loaders/OBJLoader.js"),
-  {
-    OBJLoader: class {
-      load(url, onLoad, onProgress, onError) {
-        onError(new Error("OBJLoader is not available"));
-      }
-      parse() {
-        throw new Error("OBJLoader is not available");
-      }
-    },
-  }
-);
-
 export const { RoomEnvironment } = await load(
   () => import("three/addons/environments/RoomEnvironment.js"),
   { RoomEnvironment: class extends THREE.Scene { dispose() {} } }
-);
-
-export const BufferGeometryUtils = await load(
-  () => import("three/addons/utils/BufferGeometryUtils.js"),
-  {}
 );

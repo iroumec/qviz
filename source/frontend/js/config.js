@@ -4,7 +4,7 @@
 // A host page may define `window.QVIZ_HOST`; every field is optional. Without a
 // host, the viewer fetches the shaders and the JSON over HTTP and samples the
 // measurement itself.
-//   shaders  {vert, frag, lensVert, lensFrag, laserVert, laserFrag, busVert, busFrag}  shader sources
+//   shaders  {vert, frag, laserVert, laserFrag, busVert, busFrag, railVert, railFrag}  shader sources
 //   circuits [{file, label}]                   what the selector lists
 //   load     async (file) -> object            the JSON of a selector entry
 //   sample   async (data, step, shots) -> [[bitstring, count], ...]
@@ -110,8 +110,6 @@ export const TABLE_TOP = -3.35;
 
 export const VERT_URL = "../shaders/bloch.vert";
 export const FRAG_URL = "../shaders/bloch.frag";
-export const LENS_VERT_URL = "../shaders/lens.vert";
-export const LENS_FRAG_URL = "../shaders/lens.frag";
 export const LASER_VERT_URL = "../shaders/laser.vert";
 export const LASER_FRAG_URL = "../shaders/laser.frag";
 export const BUS_VERT_URL = "../shaders/bus.vert";
@@ -303,8 +301,6 @@ export const OUT_URL = "../../out/";
 export const COMPILE_URL = "../../api/compile";
 export const SAMPLE_URL = "../../api/sample";
 
-export const OBJ_URL = "../../resources/models/laser_lens.obj";
-export const MTL_URL = "../../resources/models/laser_lens.mtl";
 
 // The readable name, the short label (for the timeline boxes) and the family of
 // each native operation.

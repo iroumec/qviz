@@ -57,7 +57,7 @@ Elegí un backend en *Select QPU* (empezá con **Built-in**), apretá Run y abr�
 
 **Si el 9 falla con OpenQASM 3** y dice `OpenQASM 3 needs the package qiskit-qasm3-import`, Qollab no instaló `qiskit-qasm3-import` (ni `openqasm3`, `antlr4-python3-runtime`). OpenQASM 2 sigue funcionando; hay que decidir qué hacer con el 3 y pegar el mensaje exacto.
 
-**Nota sobre la escena 3D.** El visor usa three.js 0.186.1 (import map), la misma que trae Qollab. El paquete importa `three` y los addons (`OBJLoader`, `RoomEnvironment`, `BufferGeometryUtils`) con un respaldo: si Qollab no resuelve `three/addons/`, la consola muestra `QViz: a three.js addon could not be loaded` y el visor arranca sin láser ni luz de entorno. Se confirma a ojo: compará las esferas, el láser con su lente, las luces, las etiquetas `q0`, `q1` y los ejes con `make server` en local, y pegá la consola. Si algo se ve distinto, decime qué y lo ajustamos.
+**Nota sobre la escena 3D.** El visor usa three.js 0.186.1 (import map), la misma que trae Qollab. El paquete importa `three` y el addon `RoomEnvironment` con un respaldo: si Qollab no resuelve `three/addons/`, la consola muestra `QViz: a three.js addon could not be loaded` y el visor arranca sin luz de entorno. Se confirma a ojo: compará las esferas, el láser con su lente, las luces, las etiquetas `q0`, `q1` y los ejes con `make server` en local, y pegá la consola. Si algo se ve distinto, decime qué y lo ajustamos.
 
 ### Medición a mano con el Bell (MS: Built-in y Aria)
 

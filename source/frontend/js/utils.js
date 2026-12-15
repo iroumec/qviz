@@ -71,6 +71,13 @@ export function setStatus(message) {
   line.textContent = message;
 }
 
+/** True when the focus is in a field that uses the arrow keys itself. */
+export function isEditing() {
+  const tag = typeof document !== "undefined" && document.activeElement
+    && document.activeElement.tagName;
+  return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+}
+
 /** True when the page language (`<html lang>`) is English. */
 export function isEnglish() {
   const lang = (typeof document !== "undefined" && document.documentElement

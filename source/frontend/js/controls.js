@@ -3,7 +3,7 @@
 
 import { PLAY_INTERVAL_MS, PLAY_MARGIN_MS } from "./config.js";
 import { state } from "./state.js";
-import { reportError, t } from "./utils.js";
+import { isEditing, reportError, t } from "./utils.js";
 import { loadCircuitFile, loadFile, updateStep } from "./data.js";
 import { initTourPanel } from "./lesson.js";
 import { refreshPlayButton, runMeasurement } from "./panels.js";
@@ -52,12 +52,6 @@ function readFile(file) {
   if (!file) return;
   stopPlay();
   loadCircuitFile(file);
-}
-
-/** True when the focus is in a field that uses the arrow keys itself. */
-function isEditing() {
-  const tag = document.activeElement && document.activeElement.tagName;
-  return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
 }
 
 function setControlText() {

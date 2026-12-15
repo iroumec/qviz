@@ -7,9 +7,9 @@ import { BOX, ENVIRONMENT_INTENSITY, LABEL_Y, LENS_Y, MOVE_SPEED, SPACING, TABLE
 import { animatedVector } from "./motion.js";
 import { state } from "./state.js";
 import { PALETTES, hexToRgb } from "./settings.js";
-import { qubitLabel, showStageMessage, t } from "./utils.js";
+import { isEditing, qubitLabel, showStageMessage, t } from "./utils.js";
 import { loadShaders } from "./shaders.js";
-import { createLaserBeams, createLaserHead, loadLaserModel, pulseIntensity } from "./laser.js";
+import { createLaserBeams, createLaserHead, pulseIntensity } from "./laser.js";
 import { createPhononBus, updatePhonon } from "./phonon.js";
 import { createIonTrap, updateTrap } from "./trap.js";
 import { createHorizontalLayer, updateHorizontal } from "./horizontal.js";
@@ -172,7 +172,32 @@ function resetOrbitTarget() {
   state.orbit.target = { x: 0, y: 0, z: 0 };
 }
 
+/** Release the GPU buffers and textures of a material. */
+function disposeMaterial(material) {
+  for (const value of Object.values(material)) {
+    if (value && value.isTexture) value.dispose();
+  }
+  material.dispose();
+}
+
+/** Release the resources of the scene before rebuilding it. */
+function disposeWorld() {
+  const geometries = new Set();
+  const materials = new Set();
+  state.three.world.traverse((object) => {
+    if (object.geometry) geometries.add(object.geometry);
+    if (Array.isArray(object.material)) {
+      for (const material of object.material) materials.add(material);
+    } else if (object.material) {
+      materials.add(object.material);
+    }
+  });
+  for (const geometry of geometries) geometry.dispose();
+  for (const material of materials) disposeMaterial(material);
+}
+
 function clearScene() {
+  disposeWorld();
   while (state.three.world.children.length) {
     state.three.world.remove(state.three.world.children[0]);
   }
@@ -411,12 +436,6 @@ function moveAction(event) {
   return noCode && event.key ? MOVE_CHARS[event.key.toLowerCase()] : undefined;
 }
 
-/** True when the keyboard event comes from a field, so the key is not stolen. */
-function isTyping() {
-  const tag = document.activeElement && document.activeElement.tagName;
-  return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
-}
-
 /**
  * Move the orbit target with the held keys. The step grows with the distance of
  * the camera, so the movement feels the same at every zoom.
@@ -546,7 +565,7 @@ function addCameraControls() {
   }, { passive: false });
 
   window.addEventListener("keydown", (event) => {
-    if (isTyping() || event.isComposing) return;
+    if (isEditing() || event.isComposing) return;
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     const action = moveAction(event);
     if (!action) return;
@@ -619,8 +638,6 @@ export async function initThree() {
   ];
   for (const light of state.three.lights) light.userData.base = light.intensity;
   applyViewToScene();
-
-  await loadLaserModel();
 
   addCameraControls();
   window.addEventListener("resize", onResize);

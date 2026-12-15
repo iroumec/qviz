@@ -317,7 +317,7 @@ function updateQubitHealth(qubit, q, step, idleUsByQubit) {
   // decays with the idle time itself, so the count is absolute (see
   // DECOHERENCE_IDLE_STEPS and DECOHERENCE_IDLE_US). It only grows, so a
   // qubit never goes back to a healthy colour.
-  const idleUs = step ? idleUsThroughStep(state.data, state.stepIndex - 1, q) : 0;
+  const idleUs = step ? idleUsThroughStep(state.data, state.stepIndex, q) : 0;
   idleUsByQubit[q] = idleUs;
   qubit.idleUs = idleUs;
   const inactiveSteps = step && step.inactivity ? step.inactivity[q] || 0 : 0;

@@ -53,9 +53,9 @@ These facts come from the documentation of Qollab
 | The project type is decided by the files of the root: `index.html` and `main.js` make a JS project. | The project that is uploaded needs `index.html` and `main.js` in its root. |
 | `index.html` is body content only, and its `<script>` tags do not run. | The script of the viewer goes to `main.js`. |
 | Only `main.css` is loaded as a style sheet. | The style of the viewer goes to `main.css`. |
-| JS cannot read the files of the project. | The shaders and the laser model are embedded in `main.js`, and the circuits come from Python, not from `out/`. |
+| JS cannot read the files of the project. | The shaders are embedded in `main.js`, and the circuits come from Python, not from `out/`. |
 | Python is called from JS with `callPromising`, and a `dict` arrives as a `Map`. | `qollab_api.py` returns text (JSON strings). |
-| `three` (0.186.1) is imported by name, and the import map of the viewer is not read. | The prelude imports `three` and the addons, and the `import` lines of the viewer are removed. |
+| `three` (0.186.1) is imported by name, and the import map of the viewer is not read. | The prelude imports `three` and the addon, and the `import` lines of the viewer are removed. |
 | The other files of the project are **not served**: JS cannot `fetch` them, and a relative `import("./js/main.js")` fails with `error loading dynamically imported module`. | The modules of the viewer are bundled into `main.js`. |
 | At most 100 files per project, 2 MB each. | The repository (more than 100 files) is not uploaded as it is. |
 | IonQ backends accept one job per run. | Only the first compilation works on IonQ. Measuring sends no job. |
@@ -100,26 +100,24 @@ the host is ready when the modules read it.
    supported), the prelude keeps only its message and drops the traceback, so
    the `error` line shows a sentence a person can read. Any other error is shown
    as it is.
-2. **The files.** `source/shaders/` (`bloch`, `lens`, `laser`, `bus` and `rail`) and
-   `resources/models/laser_lens.obj` and `.mtl` are embedded as strings, because
-   the viewer cannot `fetch` them.
+2. **The files.** The shaders of `source/shaders/` (`bloch`, `laser`, `bus` and
+   `rail`) are embedded as strings, because the viewer cannot `fetch` them.
 3. **The modules.** Each module of `source/frontend/js` becomes an `async` function with
    its own scope, in the order of their imports, and returns what it exports; the
    modules that import it destructure that object. Two modules may therefore
    declare the same private name. The imports of `three` are kept once at the
-   top. The addons are loaded in `three-addons.js` with a fallback, so that the
-   viewer starts without the laser and the environment light when an addon is not
-   available. The bundler follows the style of the modules: `export` before a
+   top. The addon (`RoomEnvironment`) is loaded in `three-addons.js` with a
+   fallback, so that the viewer starts without the environment light when it is
+   not available. The bundler follows the style of the modules: `export` before a
    declaration, `import {…}` or `import * as x` from `./name.js`; `export
    default`, `export { … }` and default imports are rejected at build time.
 
-The generated `main.js` is about **0.5 MB**, and most of that is data, not code:
-the laser model is a text `.obj` of about **340 kB**, the shaders take about
-**20 kB**, and the bundled modules of the viewer take about **170 kB**. This is
-expected: Qollab does not serve the other files of the project, so they have to
-travel inside the one script that Qollab loads. The per-file limit of Qollab is
-2 MB, so there is room to grow. Do not edit or split `qollab/main.js`; change
-`source/frontend/` and run `make qollab`.
+The generated `main.js` is about **350 kB**: the bundled modules of the viewer
+take most of it (about **330 kB**), and the shaders take about **20 kB**. There
+is no separate data file: Qollab does not serve the other files of the project,
+so the code and the shaders travel inside the one script that Qollab loads. The
+per-file limit of Qollab is 2 MB, so there is room to grow. Do not edit or split
+`qollab/main.js`; change `source/frontend/` and run `make qollab`.
 
 ## The hooks of the viewer {.unnumbered}
 
@@ -128,8 +126,7 @@ a field is missing, the viewer does what it always did.
 
 | Field | Type | What the viewer does with it |
 | --- | --- | --- |
-| `shaders` | `{vert, frag, lensVert, lensFrag, laserVert, laserFrag, busVert, busFrag, railVert, railFrag}` | Uses these sources, instead of fetching `source/shaders/`. |
-| `laser` | `{obj, mtl}` | Parses this text for the laser model, instead of fetching `resources/models/`. |
+| `shaders` | `{vert, frag, laserVert, laserFrag, busVert, busFrag, railVert, railFrag}` | Uses these sources, instead of fetching `source/shaders/`. |
 | `circuits` | `[{file, label}]` | Lists them in the selector, instead of reading `out/manifest.json`. |
 | `load` | `async (file) -> object` | Gets the JSON of an entry of the selector, instead of fetching `out/<file>`. |
 | `sample` | `async (data, step, shots) -> [[bitstring, count], …]` | Measures with the backend. |

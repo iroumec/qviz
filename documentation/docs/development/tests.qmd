@@ -9,7 +9,7 @@ make test
 One file exists for each module. The name of a file is `test_<module>.py`.
 
 `make coverage` runs the suite with `pytest-cov` and fails if the backend drops
-under 90 %. The last full run was at 96 % of `source/backend`.
+under 90 %. The last full run was at 95.78 % of `source/backend`.
 
 ## The shared circuits {.unnumbered}
 
