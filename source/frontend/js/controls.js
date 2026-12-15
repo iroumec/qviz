@@ -5,6 +5,7 @@ import { PLAY_INTERVAL_MS, PLAY_MARGIN_MS } from "./config.js";
 import { state } from "./state.js";
 import { reportError, t } from "./utils.js";
 import { loadCircuitFile, loadFile, updateStep } from "./data.js";
+import { initTourPanel } from "./lesson.js";
 import { refreshPlayButton, runMeasurement } from "./panels.js";
 import { stopGateSounds } from "./sound.js";
 import { initTimeline } from "./timeline.js";
@@ -171,6 +172,7 @@ function initDropZone() {
 export function initControls() {
   setControlText();
   initKeyboardAndTimeline();
+  initTourPanel(moveToStep);
   initFileInputs();
   initTransportButtons();
   initShotsField();

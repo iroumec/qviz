@@ -82,7 +82,8 @@ IonQ job. The content of the folder is uploaded to Qollab. See
 
 ## `generate_outputs.py` {.unnumbered}
 
-This script is run with `make outputs`, not with `make demo`. It compiles a
-small set of circuits, including two 16-qubit performance circuits, writes the
-JSON files to `out/`, and writes `out/manifest.json` for the viewer. See the
+This script is run with `make outputs`, not with `make demo`. It compiles every
+circuit of the catalog and the QFT adder, writes the JSON files to `out/`, and
+writes `out/manifest.json` for the viewer. The wide performance circuits are not
+included in the default catalog; their OpenQASM files are loaded by hand. See the
 [Performance circuits](../examples/performance.qmd) page.

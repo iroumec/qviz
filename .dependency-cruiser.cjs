@@ -4,11 +4,11 @@
 // Run with `pnpm run architecture` or `make architecture`.
 const layers = {
   foundation:
-    "state|config|utils|shaders|three-addons|demo|timing|components|files|motion|language|sound",
+    "state|config|utils|shaders|three-addons|demo|timing|components|files|motion|language|sound|tours",
   scene:
     "laser|phonon|trap|horizontal|measurement|selection|environment|phase",
   data: "data|host|settings",
-  interface: "controls|panels|timeline|viewpanel|camerapad|inspect",
+  interface: "controls|panels|timeline|viewpanel|camerapad|inspect|lesson",
 };
 
 const names = (layer) =>

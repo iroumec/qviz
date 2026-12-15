@@ -2,7 +2,9 @@
 
 The viewer, the Qollab package and the generator of ``out/`` all read this
 catalog, so a new example is added here once. The circuits themselves live in
-the sibling modules.
+the sibling modules. The wide performance circuits (``ghz16`` and ``layered16``)
+are kept out of the default selector and live as OpenQASM files in
+``resources/examples/qasm/`` for manual loading.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from examples.bell import bell, distant_bell
 from examples.bernstein_vazirani import bernstein_vazirani
 from examples.deutsch_jozsa import deutsch_jozsa
 from examples.grover import grover
-from examples.performance import ghz, layered
+from examples.performance import ghz
 from examples.qft import qft_basis
 from examples.shor import shor
 
@@ -32,8 +34,6 @@ CIRCUITS: dict[str, Callable[[], QuantumCircuit]] = {
     "shor": shor,
     "deutsch_jozsa": deutsch_jozsa,
     "bernstein_vazirani": bernstein_vazirani,
-    "ghz16": lambda: ghz(16),
-    "layered16": lambda: layered(16),
 }
 
 # The text that the selector shows for each circuit.
@@ -47,6 +47,4 @@ LABELS: dict[str, str] = {
     "shor": "Shor order finding (N=15, a=2, 7 qubits)",
     "deutsch_jozsa": "Deutsch-Jozsa (3 inputs + ancilla, balanced)",
     "bernstein_vazirani": "Bernstein-Vazirani (3 inputs + ancilla, secret 101)",
-    "ghz16": "GHZ (16 qubits, performance)",
-    "layered16": "Random layers, depth 4 (16 qubits, performance)",
 }

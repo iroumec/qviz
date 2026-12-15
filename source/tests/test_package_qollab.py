@@ -445,9 +445,15 @@ console.log(JSON.stringify([
 def test_the_view_panel_reaches_the_package_without_import_cycles(packaged):
     out, _ = packaged
     html = (out / "index.html").read_text(encoding="utf-8")
-    for element in ("viewToggle", "viewPanel", "cameraPad", "stepLive"):
+    elements = (
+        "guideToggle", "tourPanel", "tourClose", "viewToggle", "viewPanel",
+        "cameraPad", "stepLive",
+    )
+    for element in elements:
         assert f'id="{element}"' in html, element
-    assert ".view-panel" in (out / "main.css").read_text(encoding="utf-8")
+    css = (out / "main.css").read_text(encoding="utf-8")
+    assert ".view-panel" in css
+    assert ".tour-card" in css
     js = (out / "main.js").read_text(encoding="utf-8")
     for name in ("initViewPanel", "initCameraPad", "applyViewToScene", "initSettings"):
         assert f"function {name}" in js, name

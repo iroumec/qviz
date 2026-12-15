@@ -3,7 +3,9 @@
 Two wide circuits are provided to test the performance. They are found in
 `resources/examples/performance.py`. They are used to check that many Bloch spheres can
 be drawn at the same time, and that a long JSON file is handled without a
-problem.
+problem. They are **not** part of the default circuit catalog or of
+`out/manifest.json`: their OpenQASM versions in `resources/examples/qasm/` are
+loaded by hand when a performance check is needed.
 
 ## `ghz(count)` {.unnumbered}
 
@@ -41,13 +43,14 @@ the selector as soon as it is generated.
 | `shor.json` | 7 | 398 |
 | `deutsch_jozsa.json` | 4 | 30 |
 | `bernstein_vazirani.json` | 4 | 21 |
-| `ghz16.json` | 16 | 77 |
-| `layered16.json` | 16 | 676 |
 | `adder_n2_1_1.json` | 4 | 187 |
 
-The numbers are given for the built-in simulator. The 16-qubit circuits are the
-performance tests. The `layered16` circuit is the heaviest one: it has 16
-spheres and 676 steps. The classic algorithms are described on the
+The numbers are given for the built-in simulator. For the same simulator, the
+16-qubit performance circuits would have 77 native steps (`ghz16`) and 676
+(`layered16`); `layered16` is the heaviest one. They are preserved as OpenQASM 2
+files, `resources/examples/qasm/ghz16.qasm` and
+`resources/examples/qasm/layered16.qasm`, so the default selector stays focused
+on didactic circuits. The classic algorithms are described on the
 [classic algorithms](classic-circuits.qmd) page.
 
 ## Opening the files {.unnumbered}
@@ -63,3 +66,17 @@ The file `source/frontend/index.html` is connected to the generated files. It lo
 default one. The other files can be chosen in the selector. The number of qubits
 and the number of steps are shown, together with a live frame-rate counter, so
 that the performance can be watched while the view is rotated.
+
+## Loading the wide circuits {.unnumbered}
+
+To load one of the preserved performance circuits, start the local server and
+use **Load circuit** (or drag the file onto the page):
+
+```bash
+make server
+# then choose resources/examples/qasm/ghz16.qasm or layered16.qasm
+```
+
+A plain `python -m http.server` cannot compile `.qasm` files, so use
+`make server`. A manually loaded circuit is added to the selector and shown in
+the viewer; the guided tour is reserved for the preloaded catalog entries.

@@ -69,10 +69,10 @@ directory is ignored by Git. These files can be opened with the
 make outputs
 ```
 
-The script compiles a small set of circuits, including two 16-qubit performance
-circuits, and writes them to `out/`. It also writes `out/manifest.json`, which
-is read by the viewer. See the
-[Performance circuits](../examples/performance.qmd) page.
+The script compiles every circuit of the catalog and the QFT adder, and writes
+them to `out/`. It also writes `out/manifest.json`, which is read by the viewer.
+The wide performance circuits are kept as OpenQASM files and loaded by hand. See
+the [Performance circuits](../examples/performance.qmd) page.
 
 ## Viewing the result {.unnumbered}
 

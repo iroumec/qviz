@@ -271,6 +271,34 @@ switches between Spanish and English; the choice is stored in the browser and
 applied by reloading the page, because every module builds its texts when it is
 evaluated. On Qollab the same choice is applied by the generated prelude.
 
+## The guided tour {.unnumbered}
+
+The **Guía** button in the top controls (labelled **Guide** in English) turns
+the guided mode on and off. It is enabled only for a preloaded circuit with a
+tour; while it is active, a floating card over the stage shows the lesson: the
+objective, what to watch during the simulation, a list of milestones and, when
+the circuit has a clear outcome, a prediction with a **Measure final state**
+button. The right panel stays free for the probabilities and the step details.
+
+- The guide starts off. The button and the card's close button turn it off
+  again; the mode is remembered while switching between preloaded circuits.
+- Each milestone names the step where it happens. Clicking it jumps to that
+  step, and the current milestone is highlighted while the simulation advances.
+- The prediction is compared with reality through the existing measurement: the
+  button jumps to the last step and opens the measurement window, which shows
+  the sampled bitstrings.
+- Every circuit of `out/manifest.json` (the catalog plus the QFT adder) has a
+  tour: `bell`, `bell_distant`, `ghz3`, `qft3`, `grover2`, `grover3`, `shor`,
+  `deutsch_jozsa`, `bernstein_vazirani` and `adder_n2_1_1`.
+- A circuit loaded by hand from an OpenQASM file is added to the selector but
+  has no tour, so the button is disabled and the card stays hidden for it.
+- Milestones are resolved from the compiled sequence (`start`, `end`, a fraction
+  of the steps, or the n-th MS/ZZ gate), so a tour also works when the backend
+  translates the entangler as ZZ instead of MS, as on Forte. The metadata is in
+  `source/frontend/js/tours.js` and the card logic in
+  `source/frontend/js/lesson.js`; the JSON contract and the backend are not
+  touched.
+
 ## What is shown {.unnumbered}
 
 - One Bloch sphere per qubit. The vector of the sphere is the `(x, y, z)` vector
@@ -745,6 +773,8 @@ holds the style, and the script starts at `source/frontend/js/main.js`.
 | `js/environment.js` | Builds the vacuum chamber cutaway, the ion pump, the optical breadboard with its holes and isolation legs, the floor, the wound magnetic-field coils and posts, and sets the fog and lights. |
 | `js/scene.js` | The scene, the camera, the render loop and the frame-rate counter. |
 | `js/panels.js` | The panels (probabilities, simulation details, step details), the fidelity and the measurement. |
+| `js/tours.js` | Pure metadata of the guided tour of each preloaded circuit, and `resolveTour`, which places its milestones in the loaded sequence. |
+| `js/lesson.js` | The guided-tour card and its Guide toggle: renders the objective, milestones and prediction, and wires the jumps and the final measurement. |
 | `js/data.js` | Loads a visualization and moves through its steps. |
 | `js/files.js` | Pure helpers for the load flow: which file names are circuits and which manifest entry to show. |
 | `js/host.js` | The two services that need Python (compile and measure), through `window.QVIZ_HOST` or the local server, and the availability probe. |

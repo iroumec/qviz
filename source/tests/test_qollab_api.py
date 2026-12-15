@@ -125,7 +125,7 @@ def test_main_prints_the_counts(basic_backend, monkeypatch, capsys):
 
 def test_main_does_not_print_a_huge_json(basic_backend, monkeypatch, capsys):
     monkeypatch.setattr(main, "backend", basic_backend, raising=False)
-    main.main("ghz16", 100, "auto", 3)
+    main.main("qft3", 100, "auto", 3)
     output = capsys.readouterr().out
     assert "not printed" in output
     assert "step 3" in output

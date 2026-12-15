@@ -160,6 +160,13 @@ const FIDELITY_LABEL = ENGLISH ? "Fidelity" : "Fidelidad";
 // The texts of the panels, in the language of the page.
 const TEXT = ENGLISH
   ? {
+      guide: "Guide",
+      tour: "Guided tour",
+      tourObjective: "Objective",
+      tourWatch: "What to watch",
+      tourMilestones: "Milestones",
+      tourPrediction: "Prediction",
+      tourMeasure: "Measure final state",
       probabilities: "Probabilities",
       probabilitiesHint: `${probOneMath()} = probability of measuring 1 on each qubit.`,
       details: "Step details",
@@ -192,6 +199,13 @@ const TEXT = ENGLISH
       op1q: "single-qubit gate", op2q: "two-qubit entangling gate", opvz: "virtual phase rotation",
     }
   : {
+      guide: "Guía",
+      tour: "Recorrido guiado",
+      tourObjective: "Objetivo",
+      tourWatch: "Para mirar",
+      tourMilestones: "Hitos",
+      tourPrediction: "Predicción",
+      tourMeasure: "Medir el estado final",
       probabilities: "Probabilidades",
       probabilitiesHint: `${probOneMath()} = probabilidad de medir 1 en cada qubit.`,
       details: "Detalle del paso",

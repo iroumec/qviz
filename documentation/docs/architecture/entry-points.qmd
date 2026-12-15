@@ -38,7 +38,7 @@ and return plain values and **JSON text**, never dictionaries.
 
 | Function | Purpose |
 | --- | --- |
-| `CIRCUITS` | The example circuits by name: `bell`, `bell_distant`, `ghz3`, `qft3`, `grover2`, `grover3`, `shor`, `deutsch_jozsa`, `bernstein_vazirani`, `ghz16`, `layered16`. The catalog lives in `resources/examples/catalog.py`. |
+| `CIRCUITS` | The example circuits by name: `bell`, `bell_distant`, `ghz3`, `qft3`, `grover2`, `grover3`, `shor`, `deutsch_jozsa`, `bernstein_vazirani`. The catalog lives in `resources/examples/catalog.py`; the wide performance circuits are kept as OpenQASM files for manual loading. |
 | `build_circuit(name)` | Builds one of them; an unknown name raises `QVizError`. |
 | `parse_entangler(value)` | Turns `"auto"`, `"ms"` or `"zz"` into `None`, `"ms"` or `"zz"`. Any other text is an error, never a silent default. |
 | `circuits()` | The selector entries as JSON: `[{"file": …, "label": …}]`. |

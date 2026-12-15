@@ -26,6 +26,7 @@ import { clearErrorCard, reportError, setError, setStatus, t } from "./utils.js"
 import { buildScene, updatePerf } from "./scene.js";
 import { clearPart } from "./inspect.js";
 import { buildTimeline, highlightStep } from "./timeline.js";
+import { renderTour, syncTourMeasure, updateTourStep } from "./lesson.js";
 import {
   announceStep,
   buildReadouts,
@@ -43,7 +44,7 @@ function initialState(n) {
 }
 
 /** Load a visualization object, rebuild the scene and show step 0. */
-function loadData(obj) {
+function loadData(obj, name = "") {
   if (!isVisualization(obj)) {
     throw new Error(t(
       "El JSON no tiene el contrato esperado (backend/steps).",
@@ -62,6 +63,7 @@ function loadData(obj) {
   slider.value = "0";
   setError("");
   clearErrorCard();
+  renderTour(state.data, name);
   updateStep(0, true);
   startIntro();
   updatePerf();
@@ -117,6 +119,7 @@ function updateButtons() {
       );
     }
   }
+  syncTourMeasure();
 }
 
 /** Tell the viewer whether this page has the Python services. */
@@ -157,7 +160,7 @@ export async function loadCircuitFile(file) {
       select.appendChild(option);
     }
     select.value = key;
-    loadData(compiled);
+    loadData(compiled, key);
   } catch (error) {
     if (token === loadToken) reportError(error);
   } finally {
@@ -423,6 +426,7 @@ export function updateStep(index, instant = false) {
   updateStepQubits(step, states, targets, previous, instant, cue);
   updateReadouts(step);
   highlightStep(state.stepIndex);
+  updateTourStep(state.stepIndex);
   renderDetails(step);
   updateHealth(step);
   announceStep(step);
@@ -435,7 +439,7 @@ export async function loadFile(name) {
   const token = ++loadToken;
   setLoading(false);
   if (userCircuits.has(name)) {
-    loadData(userCircuits.get(name));
+    loadData(userCircuits.get(name), name);
     return;
   }
   setStatus(t("Cargando ", "Loading ") + name + "…");
@@ -454,7 +458,7 @@ export async function loadFile(name) {
       data = await response.json();
     }
     if (token !== loadToken) return;
-    loadData(data);
+    loadData(data, name);
   } catch (error) {
     if (token === loadToken) throw error;
   }
@@ -497,7 +501,7 @@ export async function loadManifest() {
     // Without out/ (a fresh clone, or a static server) fall back to the
     // generated files that may still be reachable, and then to the built-in
     // demo. The selector says which one is shown instead of staying empty.
-    for (const name of ["ghz16.json", "bell.json"]) {
+    for (const name of ["bell.json"]) {
       try {
         await loadFile(name);
         fillSelector(select, [{ file: name, label: name }]);
@@ -508,6 +512,6 @@ export async function loadManifest() {
       }
     }
     fillSelector(select, [{ file: "", label: t("Demostración", "Demo") }]);
-    loadData(DEMO);
+    loadData(DEMO, "bell");
   }
 }

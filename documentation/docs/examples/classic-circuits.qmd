@@ -20,6 +20,14 @@ viewer, and none of them needs more than 16 qubits.
 The numbers of native steps are those of the built-in simulator and can be
 regenerated with `make outputs`.
 
+In the viewer, choosing any preloaded circuit (including these algorithms, the
+Bell and GHZ examples and the QFT adder) and pressing **Guía** (or **Guide** in
+English) opens its **guided tour** card over the stage: the objective, what to
+watch, clickable milestones that jump to the relevant step and a prediction with
+a button to measure the final state. The tour metadata lives in
+`source/frontend/js/tours.js`; it reads the compiled JSON and does not change the
+contract or the backend.
+
 ## QFT {.unnumbered}
 
 `qft_basis(count, value)` prepares the computational basis state `|value⟩` on

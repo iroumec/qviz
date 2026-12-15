@@ -16,30 +16,34 @@ downwards, from the entry to the foundation.
                    │
   interface      controls.js   panels.js   timeline.js   viewpanel.js   camerapad.js
                    │             │            │              │              │
+                   │           lesson.js ── tours.js
+                   │             │
   data           data.js ─────── host.js ──────────────────  settings.js
                    │
   scene          scene.js ── laser.js  phonon.js  trap.js  horizontal.js
                    │          measurement.js  selection.js  environment.js  phase.js
                    │
   foundation     state.js  config.js  utils.js  shaders.js  three-addons.js  demo.js  timing.js
-                 components.js  files.js  motion.js  language.js  sound.js
+                 components.js  files.js  motion.js  language.js  sound.js  tours.js
 ```
 
 | Layer | Modules | Responsibility |
 | --- | --- | --- |
-| Foundation | `state`, `config`, `utils`, `shaders`, `three-addons`, `demo`, `timing`, `components`, `files`, `motion`, `language`, `sound` | Constants, shared state, small helpers, timing helpers, loading, part names, motion and sound. They import almost nothing. |
+| Foundation | `state`, `config`, `utils`, `shaders`, `three-addons`, `demo`, `timing`, `components`, `files`, `motion`, `language`, `sound`, `tours` | Constants, shared state, small helpers, timing helpers, loading, part names, tour metadata, motion and sound. They import almost nothing. |
 | Scene | `scene`, `laser`, `phonon`, `trap`, `horizontal`, `measurement`, `selection`, `environment`, `phase` | Build the three.js objects and update them every frame. |
 | Data | `data`, `host`, `settings` | Load a visualization, talk to Python, and keep the view options. |
-| Interface | `controls`, `panels`, `timeline`, `viewpanel`, `camerapad`, `inspect` | The buttons, panels, the timeline strip and the inspector of the scene. |
+| Interface | `controls`, `panels`, `timeline`, `viewpanel`, `camerapad`, `inspect`, `lesson` | The buttons, panels, the guided tour, the timeline strip and the inspector of the scene. |
 | Entry | `main` | Wires everything at start-up. |
 
 The names of the parts (`components.js`) are plain data that the scene layer and
 the inspector share, so they sit with the foundation even though only the
 inspector reads them.
 
-Some imports go sideways or upwards, for example `data.js` imports `panels.js` and
-`timeline.js` to refresh them when the step changes, and `scene.js` imports
-`settings.js` for the palettes. The layer rules and the absence of cycles are
+Some imports go sideways or upwards, for example `data.js` imports `panels.js`,
+`timeline.js` and `lesson.js` to refresh them when the step or circuit changes,
+and `scene.js` imports `settings.js` for the palettes. The tour metadata in
+`tours.js` is pure data and resolution helpers, so the lesson panel and the Node
+tests share it. The layer rules and the absence of cycles are
 checked by dependency-cruiser (`.dependency-cruiser.cjs`, `make architecture`):
 there are no import cycles, no orphan modules, the foundation imports no higher
 layer, the scene imports no interface module, and the interface does not import
@@ -82,7 +86,8 @@ JSON text ─► loadData(obj) ─► buildScene(n) ─► updateStep(0)
 ```
 
 1. **`loadData`** (in `data.js`) stores the visualization, builds the scene for the
-   number of qubits, builds the timeline and starts the intro.
+   number of qubits, builds the timeline, resolves the guided tour of the
+   selected preloaded circuit and starts the intro.
 2. **`updateStep`** (in `data.js`) runs when the step changes. It does not draw. It
    sets the *targets*: where each Bloch vector must end, which ions are the targets
    of the gate, the colour and length of the laser pulse (`laserPulseFor`), the

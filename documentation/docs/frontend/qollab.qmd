@@ -13,7 +13,10 @@ card.
   a quantum circuit: each qubit is a Bloch sphere, and every native gate (GPI,
   GPI2, MS or ZZ, virtual Z) moves it. The fidelity of the circuit drops as the
   machine accumulates error, and the *Measure* button shows what a measurement
-  would give.
+  would give. The *Guide* button turns on a guided-tour card over the stage for
+  a preloaded circuit: objective, milestones that jump to a step, what to watch
+  and a prediction to check with the measurement; the tour metadata travels
+  inside the bundled viewer, so it needs no extra host hook.
 - **How a circuit gets in.** A person loads a circuit written in **OpenQASM 2 or
   3** (`.qasm`). The platform reads it, transpiles it, translates it to the native
   gates of IonQ, simulates it exactly and adds the error model. Only then does it
