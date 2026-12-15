@@ -280,6 +280,11 @@ objective, what to watch during the simulation, a list of milestones and, when
 the circuit has a clear outcome, a prediction with a **Measure final state**
 button. The right panel stays free for the probabilities and the step details.
 
+The card also explains **why these native gates**: GPI and GPI2 are laser pulses
+that turn one ion about an equatorial axis, VirtualZ is a phase shift with no
+pulse at all, and MS or ZZ entangles two ions through a collective motional mode
+of the chain.
+
 - The guide starts off. The button and the card's close button turn it off
   again; the mode is remembered while switching between preloaded circuits.
 - Each milestone names the step where it happens. Clicking it jumps to that

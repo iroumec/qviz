@@ -35,9 +35,23 @@ function milestoneNode(item) {
   return li;
 }
 
+function showGateWhy(why) {
+  document.getElementById("tourWhyIntro").textContent = why.intro;
+  const list = document.getElementById("tourWhyGates");
+  list.innerHTML = "";
+  for (const gate of why.gates) {
+    const item = document.createElement("li");
+    const name = document.createElement("b");
+    name.textContent = gate.name + " · ";
+    item.append(name, document.createTextNode(gate.text));
+    list.appendChild(item);
+  }
+}
+
 function showTourText(tour) {
   document.getElementById("tourObjective").textContent = tour.objective;
   document.getElementById("tourWatch").textContent = tour.watch;
+  showGateWhy(tour.why);
 
   const list = document.getElementById("tourSteps");
   list.innerHTML = "";

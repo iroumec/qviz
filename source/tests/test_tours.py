@@ -31,11 +31,15 @@ def test_the_guide_button_opens_a_card_over_the_stage():
     assert stage < html.index('id="tourPanel"') < aside
     assert 'id="guideToggle"' in html[:aside]
     assert 'data-i18n="guide"' in html
+    assert 'id="tourWhyIntro"' in html
+    assert 'id="tourWhyGates"' in html
     panels = (_ROOT / "source" / "frontend" / "js" / "panels.js").read_text(
         encoding="utf-8"
     )
     assert 'guide: "Guide"' in panels
     assert 'guide: "Guía"' in panels
+    assert 'tourWhy: "Why these native gates"' in panels
+    assert 'tourWhy: "Por qué estas compuertas nativas"' in panels
 
 
 def test_the_performance_circuits_leave_the_default_catalog():
@@ -123,6 +127,9 @@ console.log(JSON.stringify({{
         assert tour is not None, filename
         assert tour["key"] == filename.removesuffix(".json")
         assert tour["objective"] and tour["watch"]
+        assert tour["why"]["intro"]
+        assert len(tour["why"]["gates"]) == 3
+        assert all(item["name"] and item["text"] for item in tour["why"]["gates"])
         assert tour["prediction"] and tour["prediction"]["text"]
         assert len(tour["milestones"]) >= 3, filename
         steps = [item["step"] for item in tour["milestones"]]

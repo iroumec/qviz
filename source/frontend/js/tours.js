@@ -21,6 +21,37 @@ const second = { kind: "nth-operation", operations: QUEUE, n: 2 };
 const last = { kind: "last-operation", operations: QUEUE };
 const fraction = (at) => ({ kind: "fraction", at });
 
+// Why the processor uses this small native gate set, shared by every tour.
+const GATE_WHY = {
+  intro: text(
+    "El procesador no ejecuta h ni cx tal cual: los traduce a unas pocas compuertas nativas, que son lo que el hardware puede hacer con láseres y con la vibración de la cadena.",
+    "The processor does not run h or cx as such: it lowers them to a few native gates that match what the hardware can do with lasers and with the vibration of the chain."
+  ),
+  gates: [
+    {
+      name: "GPI / GPI2",
+      text: text(
+        "Un pulso de láser sobre un ion gira su estado alrededor de un eje del ecuador. GPI es un medio giro (π) y GPI2 un cuarto de giro (π/2); la fase φ elige el eje, no el ángulo.",
+        "A laser pulse on one ion rotates its state about an equatorial axis. GPI is a half turn (π) and GPI2 a quarter turn (π/2); the phase φ chooses the axis, not the angle."
+      ),
+    },
+    {
+      name: "VirtualZ",
+      text: text(
+        "No lleva pulso: se corre la fase de las compuertas siguientes de ese mismo ion. Por eso dura 0 µs y casi no agrega error.",
+        "It has no pulse: it shifts the phase of the later gates on that same ion. That is why it lasts 0 µs and adds almost no error."
+      ),
+    },
+    {
+      name: "MS / ZZ",
+      text: text(
+        "Dos iones se acoplan a través de un modo colectivo de vibración de la cadena. El ángulo θ dice cuánto entrelazan (0 = nada, 0.25 = máximo); Aria usa MS y Forte, ZZ.",
+        "Two ions couple through a collective motional mode of the chain. The angle θ sets how much they entangle (0 = none, 0.25 = maximum); Aria uses MS and Forte uses ZZ."
+      ),
+    },
+  ],
+};
+
 const TOURS = {
   bell: {
     objective: text(
@@ -473,6 +504,13 @@ export function resolveTour(data, name) {
     key,
     objective: localized(source.objective),
     watch: localized(source.watch),
+    why: {
+      intro: localized(GATE_WHY.intro),
+      gates: GATE_WHY.gates.map((gate) => ({
+        name: gate.name,
+        text: localized(gate.text),
+      })),
+    },
     prediction: resolvedPrediction(source),
     milestones,
   };
