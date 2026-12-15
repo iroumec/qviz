@@ -160,8 +160,8 @@ verify` adds the coverage floor and the Qollab package build.
 The thresholds are deliberately low enough to keep a module readable in one
 sitting. When a function grows past them, helpers are extracted instead of raising
 the limit. The configuration lives in `pyproject.toml` (Ruff, Import Linter,
-pytest), `eslint.config.js`, `.dependency-cruiser.cjs`, `knip.json` and
-`.jscpd.json`, next to the rule it enforces.
+pytest) and in `resources/tools/`: `eslint.config.js`, `.dependency-cruiser.cjs`,
+`knip.json` and `.jscpd.json`, next to the rule it enforces.
 
 *Why.* A convention that only lives in a document drifts. A gate in `make lint`
 and in CI gives the reviewer a clear signal and lets the author refactor before

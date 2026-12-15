@@ -6,12 +6,7 @@
 import { PALETTES, PROFILES, applyProfile, resetView, setOption, subscribe } from "./settings.js";
 import { setSoundVolume } from "./sound.js";
 import { state } from "./state.js";
-import { isEnglish } from "./utils.js";
-
-const ENGLISH = isEnglish();
-
-// The texts, as [Spanish, English].
-const t = (es, en) => (ENGLISH ? en : es);
+import { t } from "./utils.js";
 
 const PROFILE_LABELS = {
   default: t("Predeterminado", "Default"),

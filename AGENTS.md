@@ -4,12 +4,12 @@ QViz es un visualizador educativo de iones atrapados para un hackathon que corre
 
 **Antes de tocar código leé:**
 
-- `documentation/internal/memory.md`: el estado actual del proyecto, lo decidido y los pendientes. Es el traspaso entre sesiones (`CLAUDE.md` lo importa). Si algo contradice a `spec.md`, manda `spec.md` y se corrige `documentation/internal/memory.md`.
+- `documentation/internal/memory.md`: el estado actual del proyecto, lo decidido y los pendientes. Es el traspaso entre sesiones. Si algo contradice a `spec.md`, manda `spec.md` y se corrige `documentation/internal/memory.md`.
 - `documentation/internal/spec.md` (en adelante `spec.md`): arquitectura, contrato JSON, plan por módulos y estado. Es la fuente de verdad.
 - `documentation/internal/qollab_context.md`: qué se puede y qué no se puede hacer en Qollab.
 - `documentation/references/ionq_native_gates.md`: matrices de GPI/GPI2/MS/ZZ/VirtualZ, identidades verificadas y errores de la doc oficial de IonQ. Es obligatorio para M1, M2, M3 y M8. Cuando la doc de IonQ y sus propias matrices se contradicen, mandan las matrices y los tests.
 
-Las notas internas, el `spec.md` y los prompts de IA viven en `documentation/internal/` y **son públicos a propósito** (decisión del usuario, 2026-10-22): no se borran ni se sacan del repo. `AGENTS.md` y `CLAUDE.md` quedan en la raíz porque los agentes los leen de ahí; `documentation/internal/memory.md` es el traspaso entre sesiones.
+Las notas internas, el `spec.md` y los prompts de IA viven en `documentation/internal/` y **son públicos a propósito** (decisión del usuario, 2026-10-22): no se borran ni se sacan del repo. `AGENTS.md` queda en la raíz porque los agentes lo leen de ahí; `documentation/internal/memory.md` es el traspaso entre sesiones.
 
 **Alcance: backend (Python) y frontend (JS, HTML, CSS).** El visor se puede cambiar sin pedir aprobación, siguiendo las reglas de "El visor y Qollab".
 

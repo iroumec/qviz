@@ -6,6 +6,7 @@
 // module of the scene.
 
 import { state } from "./state.js";
+import { readStored, store } from "./utils.js";
 
 const STORAGE_KEY = "qviz.view";
 const THEMES = ["dark", "light"];
@@ -122,7 +123,7 @@ function prefersReducedMotion() {
 /** The saved choice, or an empty object when there is none or it cannot be read. */
 function readSaved() {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    const saved = JSON.parse(readStored(STORAGE_KEY));
     return saved && saved.version === STORAGE_VERSION && saved.view ? saved.view : {};
   } catch (error) {
     return {};
@@ -130,14 +131,7 @@ function readSaved() {
 }
 
 function save() {
-  try {
-    window.localStorage.setItem(
-      STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, view: state.view })
-    );
-  } catch (error) {
-    // No storage (a private window, or a frame that blocks it): the choice lasts
-    // until the page is closed.
-  }
+  store(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, view: state.view }));
 }
 
 function notify() {

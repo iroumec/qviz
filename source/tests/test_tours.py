@@ -6,6 +6,7 @@ import importlib.util
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,11 @@ def _outputs():
     script = _ROOT / "resources" / "scripts" / "generate_outputs.py"
     spec = importlib.util.spec_from_file_location("generate_outputs", script)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    sys.path.insert(0, str(script.parent))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(script.parent))
     return module._outputs()
 
 def test_the_guide_button_opens_a_card_over_the_stage():

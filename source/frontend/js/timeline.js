@@ -5,7 +5,7 @@
 
 import { OPERATIONS } from "./config.js";
 import { state } from "./state.js";
-import { isEnglish, qubitLabel } from "./utils.js";
+import { isEnglish, qubitLabel, readStored, store } from "./utils.js";
 
 const STORAGE_KEY = "qviz.timeline.open";
 const ZOOM_KEY = "qviz.timeline.zoom";
@@ -58,22 +58,6 @@ function pick(step) {
 }
 let onSelect = () => {};
 
-function readStored(key) {
-  try {
-    return window.localStorage.getItem(key);
-  } catch (error) {
-    return null;
-  }
-}
-
-function store(key, value) {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch (error) {
-    // The storage can be blocked (private window, sandboxed frame): not needed.
-  }
-}
-
 let zoom = 1;
 
 // The zoom changes the width of a column (CSS classes z1, z2 and z3), which
@@ -108,7 +92,7 @@ export function initTimeline(select) {
   document.getElementById("timelineTitle").textContent = TEXT.title;
   const body = document.getElementById("timelineBody");
   body.setAttribute("aria-label", TEXT.label);
-  body.innerHTML = `<p class="tl-empty">${TEXT.empty}</p>`;
+  showEmptyTimeline(body);
   setOpen(readStored(STORAGE_KEY) !== "0");
   document.getElementById("timelineToggle").addEventListener("click", () => {
     const open = document.getElementById("timeline").classList.contains("collapsed");
@@ -345,6 +329,14 @@ function renderStepsInside(first, last) {
   }
 }
 
+/** Keep only the steps in the range and record it as the built window. */
+function renderRange(first, last) {
+  removeStepsOutside(first, last);
+  renderStepsInside(first, last);
+  view.renderedFirst = first;
+  view.renderedLast = last;
+}
+
 /** Build the steps around the current scroll position, and drop the rest. */
 function renderWindow(force = false) {
   if (!view.virtual || !view.scroll) return;
@@ -352,10 +344,7 @@ function renderWindow(force = false) {
     view.scroll.scrollLeft, view.scroll.clientWidth, columnWidth(), view.steps.length
   );
   if (!force && first === view.renderedFirst && last === view.renderedLast) return;
-  removeStepsOutside(first, last);
-  renderStepsInside(first, last);
-  view.renderedFirst = first;
-  view.renderedLast = last;
+  renderRange(first, last);
 }
 
 /** Make sure the steps around ``index`` are built (used before centering on it). */
@@ -363,14 +352,7 @@ function ensureRendered(index) {
   if (!view.virtual) return;
   const first = Math.max(0, index - WINDOW);
   const last = Math.min(view.steps.length - 1, index + WINDOW);
-  for (const step of [...view.nodes.keys()]) {
-    if (step < first || step > last) removeStep(step);
-  }
-  for (let step = first; step <= last; step++) {
-    if (!view.nodes.has(step)) renderStep(step);
-  }
-  view.renderedFirst = first;
-  view.renderedLast = last;
+  renderRange(first, last);
 }
 
 /** Coalesce the scroll events into one window update per frame. */

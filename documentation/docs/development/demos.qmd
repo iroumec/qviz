@@ -18,13 +18,14 @@ make demo M=adder
 
 ## The shared helpers {.unnumbered}
 
-The file `resources/scripts/_common.py` holds the helpers that the demos share.
+The file `resources/scripts/_common.py` holds the helpers that the scripts share.
 
 | Function | Meaning |
 | --- | --- |
 | `make_info(entangler)` | Builds a synthetic `BackendInfo` for the given entangler. |
 | `bell()` | Builds the Bell circuit. |
 | `ghz3()` | Builds the GHZ circuit. |
+| `adder_input(count, a, b)` | Prepares two input registers and builds the QFT adder circuit. |
 
 ## `demo_transpiler.py` {.unnumbered}
 

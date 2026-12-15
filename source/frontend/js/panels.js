@@ -17,7 +17,8 @@ import { formatUs, stepDurationUs } from "./timing.js";
 import { playMeasureSound } from "./sound.js";
 import { state } from "./state.js";
 import {
-  ketMath, physicalPhaseMath, probCorrectionMath, probOneMath, qubitMath, setError,
+  isEnglish, ketMath, physicalPhaseMath, probCorrectionMath, probOneMath, qubitMath,
+  setError, t,
 } from "./utils.js";
 
 // The step of the last fidelity number that was popped, so a number is shown
@@ -225,12 +226,9 @@ export function refreshPlayButton() {
   else button.textContent = state.stepIndex > 0 ? TEXT.resume : TEXT.play;
 }
 
-// The word for the fidelity, in the language of the page (`<html lang>`).
-const PAGE_LANG =
-  (typeof document !== "undefined" && document.documentElement
-    && document.documentElement.lang) || "es";
-const ENGLISH = PAGE_LANG.toLowerCase().startsWith("en");
-const FIDELITY_LABEL = ENGLISH ? "Fidelity" : "Fidelidad";
+// The texts, in the language of the page (`<html lang>`).
+const ENGLISH = isEnglish();
+const FIDELITY_LABEL = t("Fidelidad", "Fidelity");
 const PHASE_FORMULA = physicalPhaseMath();
 
 // The texts of the panels, in the language of the page.
@@ -359,9 +357,9 @@ function initCollapsiblePanels() {
 
 /** Translate the panel titles and wire the collapse of each panel. */
 export function initPanels() {
-  labelControl("fileSelect", ENGLISH ? "Circuit" : "Circuito");
-  labelControl("shots", ENGLISH ? "Shots" : "Disparos");
-  labelControl("timeScale", ENGLISH ? "Time scale" : "Escala de tiempo");
+  labelControl("fileSelect", t("Circuito", "Circuit"));
+  labelControl("shots", t("Disparos", "Shots"));
+  labelControl("timeScale", t("Escala de tiempo", "Time scale"));
   translateNodes("[data-i18n]", "data-i18n", (node, value) => { node.innerHTML = value; });
   translateNodes("[data-i18n-title]", "data-i18n-title", (node, value) => { node.title = value; });
   translateNodes("[data-i18n-aria]", "data-i18n-aria", (node, value) => {
@@ -477,7 +475,7 @@ function adjustedProbabilities(step, n) {
 }
 
 function measurementError(error) {
-  return (ENGLISH ? "Could not measure: " : "No se pudo medir: ") + error.message;
+  return t("No se pudo medir: ", "Could not measure: ") + error.message;
 }
 
 export async function runMeasurement() {

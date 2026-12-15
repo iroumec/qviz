@@ -1,5 +1,5 @@
 {
-  "path": ["source/backend", "source/frontend/js"],
+  "path": ["../../source/backend", "../../source/frontend/js"],
   "minTokens": 100,
   "minLines": 8,
   "threshold": 0,

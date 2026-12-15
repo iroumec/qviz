@@ -65,7 +65,7 @@ image has it).
 | `test_tours.py` | The performance circuits leave the default catalog and remain as loadable OpenQASM files, and every preloaded circuit has a resolved guided tour with ordered milestones (run with Node). |
 | `test_performance.py` | The GHZ and layered circuits: the state, the reproducibility with a seed, the argument errors, and the 16-qubit files compiled against the schema. |
 | `test_package_qollab.py` | The Qollab folder fits in the file limit and has the files of a JS project, without `main.py`; the viewer package is the real viewer (markup, style, script and embedded shaders); every service of the prelude is read by the viewer; and the generated `main.js` is valid JavaScript. It also runs the pure viewer helpers, the host bridge and the availability probe with Node. |
-| `test_memory.py` | `documentation/internal/memory.md` keeps the sections that a new session needs and stays short, and `CLAUDE.md` and `AGENTS.md` point to it. |
+| `test_memory.py` | `documentation/internal/memory.md` keeps the sections that a new session needs and stays short, `AGENTS.md` points to it and `CLAUDE.md` no longer exists. |
 | `test_requirements.py` | `requirements.txt` equals the dependencies of `pyproject.toml`, and it uses only what Qollab accepts. |
 | `test_qollab_api.py` | The entry point and the functions that Qollab pages call: the `entangler` field, the example circuits, the JSON text that is returned, the order of the counts, and the output of `main`. |
 | `test_sampler.py` | The joint distribution against the marginals of every step and against `Statevector`, the Bell outcomes, the bit order, the noise, the seed, and the rejection of bad steps, shots and data. |

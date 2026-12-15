@@ -14,27 +14,16 @@ import json
 import time
 from pathlib import Path
 
+from _common import adder_input
 from qiskit import QuantumCircuit
 from qiskit.providers.basic_provider import BasicSimulator
 
 from backend import compile, export
-from examples import qft_adder
 from examples.catalog import CIRCUITS, LABELS
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "out"
 _MANIFEST = OUT / "manifest.json"
-
-
-def _adder_input(count: int, a: int, b: int) -> QuantumCircuit:
-    circuit = QuantumCircuit(2 * count)
-    for index in range(count):
-        if (a >> index) & 1:
-            circuit.x(index)
-        if (b >> index) & 1:
-            circuit.x(count + index)
-    circuit.compose(qft_adder(count), inplace=True)
-    return circuit
 
 
 def _outputs() -> dict[str, tuple[str, QuantumCircuit]]:
@@ -44,7 +33,7 @@ def _outputs() -> dict[str, tuple[str, QuantumCircuit]]:
     }
     outputs["adder_n2_1_1.json"] = (
         "QFT adder 1 + 1 (4 qubits)",
-        _adder_input(2, 1, 1),
+        adder_input(2, 1, 1),
     )
     return outputs
 

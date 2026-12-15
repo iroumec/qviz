@@ -22,11 +22,7 @@ def _round_list(values: Iterable[float]) -> list[float]:
 
 
 def _round_points(points: Iterable[Iterable[float]]) -> list[list[float]]:
-    decimals = config.JSON_DECIMALS
-    return [
-        [0.0 if (r := round(component, decimals)) == 0 else r for component in point]
-        for point in points
-    ]
+    return [_round_list(point) for point in points]
 
 
 def _step_entry(step: MeasuredStep) -> dict:

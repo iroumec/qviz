@@ -44,7 +44,7 @@ Some imports go sideways or upwards, for example `data.js` imports `panels.js`,
 and `scene.js` imports `settings.js` for the palettes. The tour metadata in
 `tours.js` is pure data and resolution helpers, so the lesson panel and the Node
 tests share it. The layer rules and the absence of cycles are
-checked by dependency-cruiser (`.dependency-cruiser.cjs`, `make architecture`):
+checked by dependency-cruiser (`resources/tools/.dependency-cruiser.cjs`, `make architecture`):
 there are no import cycles, no orphan modules, the foundation imports no higher
 layer, the scene imports no interface module, and the interface does not import
 `main.js`. The bundler of the Qollab package also depends on the absence of

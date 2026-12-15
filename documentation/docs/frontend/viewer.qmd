@@ -806,14 +806,14 @@ holds the style, and the script starts at `source/frontend/js/main.js`.
 | File | Purpose |
 | --- | --- |
 | `js/main.js` | The entry point: reads the view options, wires the controls, builds the scene and loads the first file. |
-| `js/settings.js` | The view options: defaults, palettes, profiles and their storage. It imports only `state.js`. |
+| `js/settings.js` | The view options: defaults, palettes, profiles and their storage. It imports only `state.js` and the storage helpers of `utils.js`. |
 | `js/viewpanel.js` | The *View and accessibility* button and its panel (profiles and options), and the interface options (text size, contrast, reduced motion). |
 | `js/motion.js` | How the Bloch vector moves between steps: a rotation along the sphere for single-qubit gates, a linear interpolation between exact `trajectory` samples for MS/ZZ when present, and an arc with a blended length otherwise. |
 | `js/sound.js` | The sound of the gates (Web Audio): laser tones, the entangler swell and the VirtualZ click. |
 | `js/camerapad.js` | The on-screen camera buttons (rotate, tilt, zoom, centre). |
 | `js/config.js` | The constants, the URLs, the host hooks (`window.QVIZ_HOST`), the timing profiles and `physicalPhase` ($\varphi_{\text{física}} = \varphi_{\text{lógica}} - \text{virtual\_z}[q]$). |
 | `js/state.js` | The mutable state of the viewer, in one place. |
-| `js/utils.js` | Small helpers (`showStageMessage`, `escapeHtml`, `setError`). |
+| `js/utils.js` | Small helpers (`showStageMessage`, `escapeHtml`, `setError`, `readStored`, `store`). |
 | `js/demo.js` | The small example embedded in the page. |
 | `js/shaders.js` | Loads the eight shader sources (the spheres, the laser, the phonon bus and the guide rail). |
 | `js/three-addons.js` | Loads the three.js `RoomEnvironment` addon, with a fallback. |

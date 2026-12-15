@@ -29,10 +29,8 @@ def test_memory_stays_short():
     assert len(_memory().splitlines()) <= _MAX_LINES
 
 
-def test_claude_and_agents_point_to_the_memory():
-    assert "@documentation/internal/memory.md" in (
-        _ROOT / "CLAUDE.md"
-    ).read_text(encoding="utf-8")
+def test_agents_point_to_the_memory_without_the_claude_file():
+    assert not (_ROOT / "CLAUDE.md").exists()
     agents = (_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "documentation/internal/memory.md" in agents
     assert "Memoria del proyecto" in agents

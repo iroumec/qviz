@@ -18,5 +18,5 @@ separa de `documentation/docs/`, que es el libro que leen los lectores.
 - `python-slop/`, `javascript-slop/`, `python_validator.md`: las guías de
   revisión que se usaron para quitar complejidad accidental.
 
-`AGENTS.md` y `CLAUDE.md` quedan en la raíz porque los agentes los leen de ahí.
+`AGENTS.md` queda en la raíz porque los agentes lo leen de ahí; `CLAUDE.md` se eliminó para no duplicarlo.
 `memory.md` también vive acá: es el traspaso entre sesiones.

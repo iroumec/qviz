@@ -98,7 +98,7 @@ It is a development tool. Qollab never runs it.
 | `resources/scripts/package_qollab.py` | Builds `qollab/`, the JS project uploaded to Qollab. See [The viewer on Qollab](../frontend/qollab.qmd). |
 | `resources/scripts/generate_outputs.py` | Writes the JSON of the example circuits to `out/`, with `out/manifest.json`. |
 | `resources/scripts/demo_<module>.py` | A readable demonstration of one stage. See [Demos](../development/demos.qmd). |
-| `resources/scripts/_common.py` | The helpers that the demos share. |
+| `resources/scripts/_common.py` | The helpers that the scripts share. |
 
 ## Choosing the right entry point {.unnumbered}
 

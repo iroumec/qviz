@@ -41,7 +41,7 @@ lint-js:
 	@if command -v node >/dev/null 2>&1; then \
 		for file in source/frontend/js/*.js; do node --check "$$file" || exit 1; done; \
 		if [ -x node_modules/.bin/eslint ]; then \
-			node_modules/.bin/eslint --config eslint.config.js source/frontend/js; \
+			node_modules/.bin/eslint --config resources/tools/eslint.config.js source/frontend/js; \
 		else \
 			echo "ESLint is not installed: run make install-js"; \
 		fi; \
@@ -53,7 +53,7 @@ lint-js:
 architecture:
 	$(VENV)/bin/lint-imports
 	@if [ -x node_modules/.bin/depcruise ]; then \
-		node_modules/.bin/depcruise source/frontend/js --config .dependency-cruiser.cjs; \
+		node_modules/.bin/depcruise source/frontend/js --config resources/tools/.dependency-cruiser.cjs; \
 	else \
 		echo "dependency-cruiser is not installed: run make install-js"; \
 	fi
@@ -62,7 +62,7 @@ architecture:
 dead-code:
 	$(PY) -m vulture source/backend resources/examples main.py qollab_api.py resources/scripts --min-confidence 80
 	@if [ -x node_modules/.bin/knip ]; then \
-		node_modules/.bin/knip; \
+		node_modules/.bin/knip --config resources/tools/knip.json; \
 	else \
 		echo "Knip is not installed: run make install-js"; \
 	fi
@@ -70,7 +70,7 @@ dead-code:
 ## duplicates: find copied code with jscpd.
 duplicates:
 	@if [ -x node_modules/.bin/jscpd ]; then \
-		node_modules/.bin/jscpd --config .jscpd.json; \
+		node_modules/.bin/jscpd --config resources/tools/.jscpd.json; \
 	else \
 		echo "jscpd is not installed: run make install-js"; \
 	fi

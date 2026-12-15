@@ -2,7 +2,7 @@
 // reloading the page, because the texts of every module are built when the
 // module is evaluated (see `isEnglish` in utils.js).
 
-import { isEnglish } from "./utils.js";
+import { isEnglish, store } from "./utils.js";
 
 const STORAGE_KEY = "qviz.lang";
 
@@ -20,11 +20,7 @@ export function initLanguage() {
   button.title = button.getAttribute("aria-label");
   button.addEventListener("click", () => {
     const next = english ? "es" : "en";
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch (error) {
-      // The storage can be blocked (private window, sandboxed frame).
-    }
+    store(STORAGE_KEY, next);
     document.documentElement.lang = next;
     window.location.reload();
   });

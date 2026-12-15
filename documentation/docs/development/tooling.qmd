@@ -73,10 +73,10 @@ and enforced by small, fast tools that run in `make lint` and in CI.
 | Import Linter | `pyproject.toml` | Pipeline stages stay independent and the base modules do not import them. |
 | Vulture | command line | Unused Python code at confidence 80 or higher. |
 | Radon | command line | Every Python file keeps maintainability grade A. |
-| ESLint | `eslint.config.js` | Viewer style, complexity above 10, depth above 4, more than 40 statements or 80 lines per function. |
-| dependency-cruiser | `.dependency-cruiser.cjs` | No import cycles or orphans, and no import against the viewer layer rules. |
-| Knip | `knip.json` | Unused viewer exports, files and dependencies. |
-| jscpd | `.jscpd.json` | No duplicated block of at least 100 tokens and 8 lines. |
+| ESLint | `resources/tools/eslint.config.js` | Viewer style, complexity above 10, depth above 4, more than 40 statements or 80 lines per function. |
+| dependency-cruiser | `resources/tools/.dependency-cruiser.cjs` | No import cycles or orphans, and no import against the viewer layer rules. |
+| Knip | `resources/tools/knip.json` | Unused viewer exports, files and dependencies. |
+| jscpd | `resources/tools/.jscpd.json` | No duplicated block of at least 100 tokens and 8 lines. |
 
 The JavaScript tools are available after `make install-js`; the Python ones come
 with `make install`. `make lint` skips the JavaScript checks when their binaries
@@ -93,7 +93,7 @@ The scripts in `resources/scripts/` are tools, not part of the library. They may
 | `generate_outputs.py` | Compiles the example circuits and writes `out/`. |
 | `package_qollab.py` | Builds `qollab/`. |
 | `server.py` | The local server of the viewer. |
-| `_common.py` | Helpers shared by the demos. |
+| `_common.py` | Helpers shared by the scripts. |
 
 ## Continuous integration {.unnumbered}
 
@@ -159,13 +159,12 @@ made without asking.
 
 ## Working with code agents {.unnumbered}
 
-Three files in the root tell an agent how to work, and they are written in Spanish
-because the team is.
+Two files tell an agent how to work, and they are written in Spanish because
+the team is.
 
 | File | Content |
 | --- | --- |
 | `AGENTS.md` | The rules: architecture, Qollab restrictions, tests, commands, Git and the scope. |
-| `CLAUDE.md` | Imports `AGENTS.md` and `documentation/internal/memory.md`, so that both are loaded at the start of a session. |
 | `documentation/internal/memory.md` | The hand-over: current state, decisions, pending items and the history. It is updated after each change and a test keeps it under 150 lines. |
 
 At the start of a session the agent pulls, reads `documentation/internal/memory.md` and runs

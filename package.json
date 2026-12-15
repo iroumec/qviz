@@ -9,11 +9,11 @@
     "node": "^20.19.0 || ^22.13.0 || >=24"
   },
   "scripts": {
-    "lint": "eslint --config eslint.config.js source/frontend/js",
-    "lint:fix": "eslint --config eslint.config.js source/frontend/js --fix",
-    "architecture": "depcruise source/frontend/js --config .dependency-cruiser.cjs",
-    "dead-code": "knip",
-    "duplicates": "jscpd --config .jscpd.json"
+    "lint": "eslint --config resources/tools/eslint.config.js source/frontend/js",
+    "lint:fix": "eslint --config resources/tools/eslint.config.js source/frontend/js --fix",
+    "architecture": "depcruise source/frontend/js --config resources/tools/.dependency-cruiser.cjs",
+    "dead-code": "knip --config resources/tools/knip.json",
+    "duplicates": "jscpd --config resources/tools/.jscpd.json"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

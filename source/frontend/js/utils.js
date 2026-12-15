@@ -90,6 +90,24 @@ export function t(es, en) {
   return isEnglish() ? en : es;
 }
 
+/** Read a string from localStorage, or null when the storage is blocked. */
+export function readStored(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch (error) {
+    return null;
+  }
+}
+
+/** Write a string to localStorage, ignoring a blocked storage. */
+export function store(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch (error) {
+    // The storage can be blocked (private window, sandboxed frame).
+  }
+}
+
 /** Hide the error card of the stage, if there is one. */
 export function clearErrorCard() {
   const card = document.getElementById("errorCard");

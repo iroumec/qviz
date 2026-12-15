@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import math
+import sys
 from pathlib import Path
 
 import jsonschema
@@ -200,7 +201,11 @@ def test_the_output_generator_uses_the_catalog_labels():
     )
     spec = importlib.util.spec_from_file_location("generate_outputs", script)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    sys.path.insert(0, str(script.parent))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(script.parent))
 
     from examples import catalog
 

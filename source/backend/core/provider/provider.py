@@ -169,15 +169,7 @@ def _is_simulator(backend: Any, name: str) -> bool:
     return "simulator" in name.lower()
 
 
-def _native_family(value: str | None) -> Entangler | None:
-    """Return the native entangler implied by a machine family name, if any."""
-    if not value:
-        return None
-    family = native_2q_gate(value)
-    return family if family in ("ms", "zz") else None
-
-
-def _infer_entangler(backend: Any) -> Entangler:
+def _infer_entangler(backend: Any, hints: list[str]) -> Entangler:
     """Choose the target entangler from the backend, the hints and the default."""
     names = _operation_names(backend)
     if "zz" in names and "ms" not in names:
@@ -185,9 +177,8 @@ def _infer_entangler(backend: Any) -> Entangler:
     if "ms" in names and "zz" not in names:
         return "ms"
 
-    hints = _machine_hints(backend)
     for hint in hints:
-        family = _native_family(hint)
+        family = native_2q_gate(hint)
         if family is not None:
             return family
 
@@ -234,14 +225,14 @@ def detect(backend: Any, entangler: Entangler | None = None) -> BackendInfo:
     """
     provider = detect_provider(backend)
     name = _name_of(backend)
+    hints = _machine_hints(backend)
 
     if entangler is not None:
         chosen: Entangler = entangler
     else:
-        chosen = _infer_entangler(backend)
+        chosen = _infer_entangler(backend, hints)
 
     is_hardware = provider == "ionq" and not _is_simulator(backend, name)
-    hints = _machine_hints(backend)
     profile = profiles.profile_for(provider, hints[0] if hints else name, chosen)
 
     return BackendInfo(

@@ -461,7 +461,7 @@ def test_the_view_panel_reaches_the_package_without_import_cycles(packaged):
     source = (
         _ROOT / "source" / "frontend" / "js" / "settings.js"
     ).read_text(encoding="utf-8")
-    assert set(re.findall(r"from \"\./(\w+)\.js\"", source)) == {"state"}
+    assert set(re.findall(r"from \"\./(\w+)\.js\"", source)) == {"state", "utils"}
 
 
 def test_every_uniform_of_the_sphere_shader_is_given_by_the_scene():

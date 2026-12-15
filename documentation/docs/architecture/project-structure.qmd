@@ -11,14 +11,10 @@ qollab_api.py               The functions that Qollab pages call (they return te
 requirements.txt            Dependencies for Qollab (kept equal to pyproject.toml).
 pyproject.toml              Packaging, dependencies and Python tool settings (Ruff, Import Linter, pytest).
 package.json, pnpm-lock.yaml   Viewer quality tools and their lockfile (Node.js).
-eslint.config.js            Style, complexity and size rules of the viewer.
-.dependency-cruiser.cjs     Module layer rules of the viewer.
-knip.json                   Unused code configuration of the viewer.
-.jscpd.json                 Duplicate code configuration.
 Makefile                    The commands of the project (see Tooling and workflow).
 .github/workflows/ci.yml    Continuous integration: quality checks and tests.
 README.md, LICENSE          The overview of the project and its MIT license.
-AGENTS.md, CLAUDE.md        The rules for code agents.
+AGENTS.md                   The rules for code agents.
 
 source/                     What is shipped: the library, the viewer and the tests.
   backend/                  The Python library.
@@ -35,6 +31,7 @@ resources/                  What supports the project.
   examples/                 Worked circuits (Bell, GHZ, layers, the QFT adder and classic algorithms), the catalog of the selector and .qasm files.
   scripts/                  The demos, the generator of out/, the packager and the server.
   make/                     Makefile.git (branch workflow) and Makefile.quarto (this book).
+  tools/                    Viewer quality tool configurations (ESLint, dependency-cruiser, Knip, jscpd).
 
 documentation/              The specification, the schema and this book.
   _quarto.yml               The configuration of the book.
@@ -143,7 +140,7 @@ Import Linter (`make architecture`) enforces these contracts from
 (`model`, `errors`, `config`, `constants`, `to_qiskit`) do not import a stage or
 the compiler, the library imports no adapter or test, and no stage imports
 `compiler`. In the viewer, dependency-cruiser enforces the layer rules from
-`.dependency-cruiser.cjs`: no import cycles or orphan modules, the foundation
+`resources/tools/.dependency-cruiser.cjs`: no import cycles or orphan modules, the foundation
 imports no higher layer, the scene imports no interface module, and the
 interface does not import `main.js`. The layer map is on
 [Viewer architecture](../frontend/architecture.qmd).

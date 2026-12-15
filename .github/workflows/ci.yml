@@ -2,8 +2,9 @@
 #
 # Runs on every push to the long-lived branches and on every pull request.
 # The Python linting rules and architecture contracts live in `pyproject.toml`,
-# the viewer rules in `eslint.config.js`, `.dependency-cruiser.cjs`, `knip.json`
-# and `.jscpd.json`. The checks are the same as those of `make lint`, and the
+# the viewer rules in `resources/tools/` (`eslint.config.js`,
+# `.dependency-cruiser.cjs`, `knip.json` and `.jscpd.json`). The checks are the
+# same as those of `make lint`, and the
 # tests are the same as those of `make test`.
 
 name: CI

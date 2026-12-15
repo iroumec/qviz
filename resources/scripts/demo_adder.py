@@ -11,27 +11,15 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from qiskit import QuantumCircuit
+from _common import adder_input
 from qiskit.providers.basic_provider import BasicSimulator
 from qiskit.quantum_info import Operator
 
 from backend import compile, export
-from examples import qft, qft_adder
+from examples import qft
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "out"
-
-
-def _adder_input(count: int, a: int, b: int) -> QuantumCircuit:
-    """Prepare ``a`` in the first register and ``b`` in the second, then add."""
-    circuit = QuantumCircuit(2 * count)
-    for index in range(count):
-        if (a >> index) & 1:
-            circuit.x(index)
-        if (b >> index) & 1:
-            circuit.x(count + index)
-    circuit.compose(qft_adder(count), inplace=True)
-    return circuit
 
 
 def _final_probabilities(data: dict) -> list[list[float]]:
@@ -47,7 +35,7 @@ def main() -> None:
 
     backend = BasicSimulator()
     for count, a, b in ((1, 1, 1), (2, 1, 1), (2, 3, 2)):
-        circuit = _adder_input(count, a, b)
+        circuit = adder_input(count, a, b)
         data = compile(backend, circuit)
         total = (a + b) % (2**count)
         path = OUT / f"adder_n{count}_{a}_{b}.json"
