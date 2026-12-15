@@ -4,7 +4,7 @@
 // A host page may define `window.QVIZ_HOST`; every field is optional. Without a
 // host, the viewer fetches the shaders and the JSON over HTTP and samples the
 // measurement itself.
-//   shaders  {vert, frag, lensVert, lensFrag, laserVert, laserFrag, busVert, busFrag}  shader sources
+//   shaders  {vert, frag, laserVert, laserFrag, busVert, busFrag, railVert, railFrag}  shader sources
 //   circuits [{file, label}]                   what the selector lists
 //   load     async (file) -> object            the JSON of a selector entry
 //   sample   async (data, step, shots) -> [[bitstring, count], ...]
@@ -19,7 +19,7 @@ export const HOST = window.QVIZ_HOST || {};
 export const BOX = 2.6;
 export const SPACING = 3.0;
 
-// The speed of the keyboard movement (WASD, space and left control), as a
+// The speed of the keyboard movement (WASD, space up and Q down), as a
 // fraction of the camera distance per second.
 export const MOVE_SPEED = 1.0;
 
@@ -110,8 +110,6 @@ export const TABLE_TOP = -3.35;
 
 export const VERT_URL = "../shaders/bloch.vert";
 export const FRAG_URL = "../shaders/bloch.frag";
-export const LENS_VERT_URL = "../shaders/lens.vert";
-export const LENS_FRAG_URL = "../shaders/lens.frag";
 export const LASER_VERT_URL = "../shaders/laser.vert";
 export const LASER_FRAG_URL = "../shaders/laser.frag";
 export const BUS_VERT_URL = "../shaders/bus.vert";
@@ -120,7 +118,7 @@ export const RAIL_VERT_URL = "../shaders/rail.vert";
 export const RAIL_FRAG_URL = "../shaders/rail.frag";
 
 // The volumetric laser beam, one instance per ion. The box spans the segment
-// between the ion (LASER_MIN_Y) and the lens (LASER_MAX_Y); it is wide enough
+// between the ion (LASER_MIN_Y) and the lens (LENS_Y); it is wide enough
 // to contain the glow around the thin core. These are the values to calibrate
 // by hand so that the beam meets the lens exactly.
 //
@@ -130,9 +128,7 @@ export const RAIL_FRAG_URL = "../shaders/rail.frag";
 // `GATE_DURATION_US`: LASER_PULSE_MS is the GPI2 reference, doubled for GPI
 // and tripled for a quarter-turn MS/ZZ, then scaled by the playback speed.
 export const LASER_MIN_Y = 0.0;
-export const LASER_MAX_Y = LENS_Y; // the beam leaves the lens of the device
 export const LASER_BOX = 0.6;
-export const LASER_PULSE_SPEED = 0.0;
 export const LASER_PULSE_MS = 650;
 
 // The colour of the two-qubit entangler laser (MS and ZZ), in linear RGB: a
@@ -140,23 +136,122 @@ export const LASER_PULSE_MS = 650;
 // single-qubit gates without breaking the grey scale of the scene.
 export const LASER_ENTANGLER_COLOR = [0.95, 0.84, 0.66];
 
+// The monochrome species tints of the single-qubit beams, in linear RGB. The
+// current IonQ systems (Aria, Harmony and Forte) are ytterbium, so they share
+// the faint violet tint; an unknown backend stays neutral. Barium is a future
+// platform and has no tint here.
+const LASER_YTTERBIUM_TINT = [0.9, 0.86, 0.93];
+const LASER_NEUTRAL_TINT = [0.88, 0.88, 0.88];
+
+/** The linear RGB tint of the laser for the species of a backend name. */
+export function laserTintFor(backend) {
+  const name = String(backend || "").toLowerCase();
+  const ytterbium = name.includes("aria") || name.includes("harmony") || name.includes("forte");
+  return ytterbium ? LASER_YTTERBIUM_TINT : LASER_NEUTRAL_TINT;
+}
+
+// The visual signature of each native gate in the volumetric beam shader. They
+// are schematic: the real pulses differ by pulse area, detuning and modulation
+// rather than by colour. A single-qubit carrier (GPI and GPI2, form 0) is a
+// focused beam with a fine Rabi ripple; GPI is wider, brighter and twice as long
+// as GPI2. MS (form 1) is a wide beam whose envelope beats along the optical
+// axis, echoing the bichromatic red/blue sideband drive. ZZ (form 2) is an
+// amplitude-modulated, phase-insensitive pulse with a slower crossed beat. The
+// radius and energy are in scene units; beat is radians per scene unit and
+// speed is radians per second of the shader clock. VirtualZ fires no laser.
+export const LASER_GATE_STYLES = {
+  gpi: {
+    form: 0, radius: 0.026, energy: 0.012, beat: 7.0, speed: 4.2, strength: 1.15,
+  },
+  gpi2: {
+    form: 0, radius: 0.015, energy: 0.006, beat: 10.0, speed: 2.8, strength: 0.85,
+  },
+  ms: {
+    form: 1, radius: 0.034, energy: 0.032, beat: 5.0, speed: 6.0, strength: 1.0,
+  },
+  zz: {
+    form: 2, radius: 0.030, energy: 0.026, beat: 3.2, speed: 3.6, strength: 0.95,
+  },
+};
+
 // Didactic physical duration of every native gate, in microseconds. The
-// animation keeps the same proportions as the hardware: a GPI is twice a GPI2
-// and an MS/ZZ gate is three times a GPI2 for a quarter-turn entangling angle.
-// These are order-of-magnitude values for the viewer, not a calibration of a
-// particular machine.
+// default profile keeps the same proportions as the hardware: a GPI is twice
+// a GPI2 and an MS/ZZ gate is three times a GPI2 for a quarter-turn entangling
+// angle. These are order-of-magnitude values for the viewer, not a calibration
+// of a particular machine.
 export const GATE_DURATION_US = {
   gpi2: 20, gpi: 40, ms: 60, zz: 60, virtual_z: 0,
 };
-export const MS_REFERENCE_ANGLE = 0.25;
+const MS_REFERENCE_ANGLE = 0.25;
 
-/** Physical duration of a native operation in microseconds. */
-export function gateDurationUs(operation, angle) {
-  const base = GATE_DURATION_US[operation] || 0;
+// Estimated timing profiles of the reference machines, in microseconds. Every
+// profile is a didactic estimate, not a calibration: IonQ publishes roughly
+// 135 us for an Aria single-qubit gate and 600 us for a two-qubit gate, while
+// Quantinuum examples fall in 1-10 us (single) and 100-200 us (two-qubit)
+// ranges and its official documentation does not publish exact gate times.
+// The `didactic` profile is the fallback for unknown or local backends.
+export const TIMING_PROFILES = {
+  didactic: {
+    id: "didactic",
+    estimated: true,
+    gates: { ...GATE_DURATION_US },
+    singleQRangeUs: { min: 20, max: 40 },
+    twoQRangeUs: { min: 60, max: 60 },
+    source: "Didactic order-of-magnitude proportions (not a calibration)",
+  },
+  ionq: {
+    id: "ionq",
+    estimated: true,
+    gates: { gpi2: 135, gpi: 135, ms: 600, zz: 600, virtual_z: 0 },
+    singleQRangeUs: { min: 135, max: 135 },
+    twoQRangeUs: { min: 600, max: 600 },
+    source: "IonQ Aria/Harmony/Forte published system timing (approx. 135 us 1Q, 600 us 2Q)",
+  },
+  quantinuum: {
+    id: "quantinuum",
+    estimated: true,
+    gates: { gpi2: 5.5, gpi: 5.5, ms: 150, zz: 150, virtual_z: 0 },
+    singleQRangeUs: { min: 1, max: 10 },
+    twoQRangeUs: { min: 100, max: 200 },
+    source: "Quantinuum published examples (about 1-10 us 1Q, 100-200 us 2Q); exact gate times are not published",
+  },
+};
+
+/** The estimate timing profile of a backend display name. */
+export function timingProfileFor(backend) {
+  const name = String(backend || "").toLowerCase();
+  if (name.includes("quantinuum")) return TIMING_PROFILES.quantinuum;
+  const ionq = name.includes("ionq") || name.includes("aria")
+    || name.includes("harmony") || name.includes("forte");
+  return ionq ? TIMING_PROFILES.ionq : TIMING_PROFILES.didactic;
+}
+
+/**
+ * Estimated physical duration of a native operation in microseconds, using a
+ * timing profile, a backend display name, or the didactic fallback.
+ */
+export function gateDurationUs(operation, angle, profileOrBackend = null) {
+  const profile = typeof profileOrBackend === "string"
+    ? timingProfileFor(profileOrBackend)
+    : profileOrBackend || TIMING_PROFILES.didactic;
+  const base = (profile.gates && profile.gates[operation]) ?? GATE_DURATION_US[operation] ?? 0;
   if ((operation === "ms" || operation === "zz") && typeof angle === "number") {
     return base * Math.max(0.25, Math.abs(angle) / MS_REFERENCE_ANGLE);
   }
   return base;
+}
+
+/**
+ * Physical laser phase of a logical native phase, in radians.
+ *
+ * A VirtualZ rotation advances the phase reference of the later gates, so the
+ * hardware pulse uses `phi_logical - virtual_z[q]` (spec.md §6.1). The sign
+ * is verified against the native gate matrices.
+ */
+export function physicalPhase(logicalPhase, virtualZ) {
+  const logical = Number.isFinite(logicalPhase) ? logicalPhase : 0;
+  const accumulated = Number.isFinite(virtualZ) ? virtualZ : 0;
+  return logical - accumulated;
 }
 
 // Playback speed choices. They scale the visual pulse and the time bar without
@@ -187,7 +282,6 @@ export const BUS_OPACITY = 0.7;
 // whole chain settles when the pulse ends.
 export const JIGGLE_STRONG = 0.22;
 export const JIGGLE_FAINT = 0.08;
-export const JIGGLE_SPEED = 0.05;
 
 // The axial normal-mode motion of an MS/ZZ gate. The chain oscillates along X
 // with a standing-wave shape (a normal mode of the chain), not with a generic
@@ -207,8 +301,6 @@ export const OUT_URL = "../../out/";
 export const COMPILE_URL = "../../api/compile";
 export const SAMPLE_URL = "../../api/sample";
 
-export const OBJ_URL = "../../resources/models/laser_lens.obj";
-export const MTL_URL = "../../resources/models/laser_lens.mtl";
 
 // The readable name, the short label (for the timeline boxes) and the family of
 // each native operation.

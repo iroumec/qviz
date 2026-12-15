@@ -29,7 +29,7 @@ const dummy = new THREE.Object3D();
  * of ``count`` ions, normalised to a maximum of 1. The ends of the chain move
  * more in the low modes and every mode has its own nodes.
  */
-export function normalModeShape(count, mode) {
+function normalModeShape(count, mode) {
   const shape = new Array(count);
   let peak = 0;
   for (let i = 0; i < count; i++) {
@@ -46,7 +46,7 @@ export function normalModeShape(count, mode) {
  * shape has the largest product of amplitudes at both target positions. Ties
  * prefer the lower-frequency (lower-order) mode.
  */
-export function chooseNormalMode(targets, count) {
+function chooseNormalMode(targets, count) {
   if (count < 2 || !targets || targets.length < 2) return 1;
   let best = 1;
   let bestScore = -Infinity;
@@ -90,6 +90,61 @@ export function createPhononBus() {
   return markPart(mesh, "bus");
 }
 
+function updateBus(bus, qubits, gate, time, intensity, running) {
+  if (!bus) return;
+  if (!running) {
+    bus.visible = false;
+    return;
+  }
+  const first = qubits[gate.targets[0]];
+  const second = qubits[gate.targets[1]];
+  bus.visible = true;
+  bus.position.set((first.x + second.x) / 2, 0, 0);
+  bus.scale.x = Math.abs(second.x - first.x);
+  bus.material.uniforms.iTime.value = time * 0.001;
+  bus.material.uniforms.uOpacity.value = intensity * BUS_OPACITY;
+}
+
+function normalModeFor(running, gate, count) {
+  if (!running) return null;
+  const mode = chooseNormalMode(gate.targets, count);
+  gate.mode = mode;
+  return normalModeShape(count, mode);
+}
+
+function ionOffset(i, gate, shape, time, intensity, low, high) {
+  if (!state.view.jiggle || state.view.reducedMotion) return null;
+  if (i < low || i > high) return null;
+  const strong = i === gate.targets[0] || i === gate.targets[1];
+  // Axial normal-mode standing wave along the chain. A slight transverse
+  // component keeps the two target ions readable when they are at a node.
+  const fallback = strong ? JIGGLE_STRONG : JIGGLE_FAINT;
+  const amplitude = (shape ? PHONON_MODE_AMPLITUDE * shape[i] : fallback) * intensity;
+  const phase = time * PHONON_MODE_SPEED;
+  return {
+    x: amplitude * Math.sin(phase),
+    y: (strong ? 0.04 : 0) * JIGGLE_FAINT * Math.sin(phase * 1.7 + i * 0.4),
+  };
+}
+
+function updateChainMatrices(time, gate, qubits, shape, low, high, intensity, running) {
+  const entangled = state.three.entangledAttribute;
+  for (let i = 0; i < qubits.length; i++) {
+    const qubit = qubits[i];
+    const offset = ionOffset(i, gate, shape, time, intensity, low, high);
+    const x = qubit.x + (offset ? offset.x : 0);
+    const y = offset ? offset.y : 0;
+    dummy.position.set(x, y, 0);
+    dummy.updateMatrix();
+    state.three.instMesh.setMatrixAt(i, dummy.matrix);
+    if (entangled) {
+      entangled.array[i] = qubit.entangled && !running ? 1 : 0;
+    }
+  }
+  state.three.instMesh.instanceMatrix.needsUpdate = true;
+  if (entangled) entangled.needsUpdate = true;
+}
+
 /**
  * Update the bus, the jiggle and the synchronized halo for this frame.
  *
@@ -103,49 +158,10 @@ export function updatePhonon(time) {
   const intensity = twoIons ? pulseIntensity(gate.start, gate.end, time) : 0;
   const running = intensity > 0;
 
-  const bus = three.busMesh;
-  if (bus) {
-    if (running) {
-      const first = qubits[gate.targets[0]];
-      const second = qubits[gate.targets[1]];
-      bus.visible = true;
-      bus.position.set((first.x + second.x) / 2, 0, 0);
-      bus.scale.x = Math.abs(second.x - first.x);
-      bus.material.uniforms.iTime.value = time * 0.001;
-      bus.material.uniforms.uOpacity.value = intensity * BUS_OPACITY;
-    } else {
-      bus.visible = false;
-    }
-  }
+  updateBus(three.busMesh, qubits, gate, time, intensity, running);
 
   const low = running ? Math.min(gate.targets[0], gate.targets[1]) : 0;
   const high = running ? Math.max(gate.targets[0], gate.targets[1]) : -1;
-  const mode = running ? chooseNormalMode(gate.targets, qubits.length) : 1;
-  if (running) gate.mode = mode;
-  const shape = running ? normalModeShape(qubits.length, mode) : null;
-  const entangled = three.entangledAttribute;
-
-  for (let i = 0; i < qubits.length; i++) {
-    const qubit = qubits[i];
-    let x = qubit.x;
-    let y = 0;
-    if (running && i >= low && i <= high && state.view.jiggle && !state.view.reducedMotion) {
-      const strong = i === gate.targets[0] || i === gate.targets[1];
-      // Axial normal-mode standing wave along the chain. A slight transverse
-      // component keeps the two target ions readable when they are at a node.
-      const fallback = strong ? JIGGLE_STRONG : JIGGLE_FAINT;
-      const amplitude = (shape ? PHONON_MODE_AMPLITUDE * shape[i] : fallback) * intensity;
-      const phase = time * PHONON_MODE_SPEED;
-      x += amplitude * Math.sin(phase);
-      y = (strong ? 0.04 : 0) * JIGGLE_FAINT * Math.sin(phase * 1.7 + i * 0.4);
-    }
-    dummy.position.set(x, y, 0);
-    dummy.updateMatrix();
-    three.instMesh.setMatrixAt(i, dummy.matrix);
-    if (entangled) {
-      entangled.array[i] = qubit.entangled && !running ? 1 : 0;
-    }
-  }
-  three.instMesh.instanceMatrix.needsUpdate = true;
-  if (entangled) entangled.needsUpdate = true;
+  const shape = normalModeFor(running, gate, qubits.length);
+  updateChainMatrices(time, gate, qubits, shape, low, high, intensity, running);
 }

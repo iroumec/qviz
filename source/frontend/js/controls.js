@@ -3,8 +3,9 @@
 
 import { PLAY_INTERVAL_MS, PLAY_MARGIN_MS } from "./config.js";
 import { state } from "./state.js";
-import { reportError, t } from "./utils.js";
+import { isEditing, reportError, t } from "./utils.js";
 import { loadCircuitFile, loadFile, updateStep } from "./data.js";
+import { initTourPanel } from "./lesson.js";
 import { refreshPlayButton, runMeasurement } from "./panels.js";
 import { stopGateSounds } from "./sound.js";
 import { initTimeline } from "./timeline.js";
@@ -53,32 +54,51 @@ function readFile(file) {
   loadCircuitFile(file);
 }
 
-/** True when the focus is in a field that uses the arrow keys itself. */
-function isEditing() {
-  const tag = document.activeElement && document.activeElement.tagName;
-  return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
-}
-
-export function initControls() {
+function setControlText() {
   const slider = document.getElementById("slider");
   slider.setAttribute("aria-label", t("Paso", "Step"));
   document.getElementById("reset").title = t("Reiniciar", "Restart");
   document.getElementById("prev").title = t("Paso anterior", "Previous step");
   document.getElementById("next").title = t("Paso siguiente", "Next step");
   document.getElementById("stepLabel").textContent = `${t("paso", "step")} 0 / 0`;
-  initTimeline((step) => {
-    stopPlay();
-    updateStep(step);
+}
+
+function moveToStep(step) {
+  stopPlay();
+  updateStep(step);
+}
+
+function onKeyDown(event) {
+  if (!state.data || isEditing() || event.ctrlKey || event.altKey || event.metaKey) return;
+  const last = state.data.steps.length;
+  const target = {
+    ArrowLeft: state.stepIndex - 1,
+    ArrowRight: state.stepIndex + 1,
+    Home: 0,
+    End: last,
+  }[event.key];
+  if (target === undefined) return;
+  event.preventDefault();
+  moveToStep(target);
+}
+
+function initKeyboardAndTimeline() {
+  initTimeline(moveToStep);
+  document.addEventListener("keydown", onKeyDown);
+}
+
+// A pointer click must not leave a button focused: pressing Space after a
+// click should move the camera instead of pressing the button again. Keyboard
+// focus (Tab, then Enter or Space) keeps working because its click has no detail.
+function initPointerFocus() {
+  document.addEventListener("click", (event) => {
+    if (event.detail === 0) return;
+    const target = event.target.closest && event.target.closest("button, summary, a");
+    if (target) target.blur();
   });
-  document.addEventListener("keydown", (event) => {
-    if (!state.data || isEditing() || event.ctrlKey || event.altKey || event.metaKey) return;
-    const last = state.data.steps.length;
-    const target = { ArrowLeft: state.stepIndex - 1, ArrowRight: state.stepIndex + 1, Home: 0, End: last }[event.key];
-    if (target === undefined) return;
-    event.preventDefault();
-    stopPlay();
-    updateStep(target);
-  });
+}
+
+function initFileInputs() {
   document.getElementById("file").addEventListener("change", (event) => {
     readFile(event.target.files[0]);
     event.target.value = "";
@@ -87,14 +107,11 @@ export function initControls() {
     stopPlay();
     loadFile(event.target.value).catch(reportError);
   });
-  document.getElementById("prev").addEventListener("click", () => {
-    stopPlay();
-    updateStep(state.stepIndex - 1);
-  });
-  document.getElementById("next").addEventListener("click", () => {
-    stopPlay();
-    updateStep(state.stepIndex + 1);
-  });
+}
+
+function initTransportButtons() {
+  document.getElementById("prev").addEventListener("click", () => moveToStep(state.stepIndex - 1));
+  document.getElementById("next").addEventListener("click", () => moveToStep(state.stepIndex + 1));
   document.getElementById("play").addEventListener("click", () => {
     if (state.playing) {
       stopPlay();
@@ -105,13 +122,9 @@ export function initControls() {
       startPlay();
     }
   });
-  document.getElementById("reset").addEventListener("click", () => {
-    stopPlay();
-    updateStep(0);
-  });
+  document.getElementById("reset").addEventListener("click", () => moveToStep(0));
   document.getElementById("slider").addEventListener("input", (event) => {
-    stopPlay();
-    updateStep(Number(event.target.value));
+    moveToStep(Number(event.target.value));
   });
   // Measuring stops the simulation: the circuit is read at the step on screen.
   document.getElementById("measure").addEventListener("click", () => {
@@ -119,7 +132,9 @@ export function initControls() {
     stopGateSounds();
     runMeasurement();
   });
+}
 
+function initShotsField() {
   // The `-` and `+` of the shots field, so the native number spinner is not used.
   const shots = document.getElementById("shots");
   const bumpShots = (delta) => {
@@ -129,21 +144,24 @@ export function initControls() {
   };
   document.getElementById("shotsUp").addEventListener("click", () => bumpShots(1));
   document.getElementById("shotsDown").addEventListener("click", () => bumpShots(-1));
+}
 
+function initTimeScaleField() {
   // Playback speed of the gate animation. It scales the pulse and the time bar
   // without changing the physical duration shown in the step panel.
   const timeScale = document.getElementById("timeScale");
-  if (timeScale) {
-    timeScale.value = String(state.timing.scale || 1);
-    timeScale.addEventListener("change", () => {
-      const applied = setTimeScale(timeScale.value);
-      timeScale.value = String(applied);
-      if (state.data && state.timing.active) {
-        state.timing.start = performance.now();
-      }
-    });
-  }
+  if (!timeScale) return;
+  timeScale.value = String(state.timing.scale || 1);
+  timeScale.addEventListener("change", () => {
+    const applied = setTimeScale(timeScale.value);
+    timeScale.value = String(applied);
+    if (state.data && state.timing.active) {
+      state.timing.start = performance.now();
+    }
+  });
+}
 
+function initDropZone() {
   document.addEventListener("dragover", (event) => {
     event.preventDefault();
     document.body.classList.add("drop");
@@ -154,4 +172,16 @@ export function initControls() {
     document.body.classList.remove("drop");
     readFile(event.dataTransfer.files[0]);
   });
+}
+
+export function initControls() {
+  setControlText();
+  initKeyboardAndTimeline();
+  initPointerFocus();
+  initTourPanel(moveToStep);
+  initFileInputs();
+  initTransportButtons();
+  initShotsField();
+  initTimeScaleField();
+  initDropZone();
 }

@@ -1,6 +1,7 @@
 // The on-screen camera buttons: rotate, tilt, move, zoom and center. They work with the
 // pointer (hold to keep moving), with the touch screen and with the keyboard
-// (Enter or Space), so the camera can be moved without the letter keys.
+// (Enter or Space when focused with Tab), so the camera can be moved without
+// the letter keys.
 
 import { holdCamera, resetCamera } from "./scene.js";
 import { isEnglish } from "./utils.js";

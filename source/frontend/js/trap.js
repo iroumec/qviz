@@ -60,12 +60,7 @@ function setWireMatrix(dummy, from, to) {
   dummy.updateMatrix();
 }
 
-/** Build the trap chip for a chain of `n` ions and add its target glows to the state. */
-export function createIonTrap(n) {
-  const group = new THREE.Group();
-  const width = (n - 1) * SPACING + 2 * TRAP_MARGIN;
-  const substrateBottom = TRAP_TOP - TRAP_THICKNESS;
-
+function addTrapSubstrate(group, width) {
   // The dark, mirror-like silicon substrate.
   const substrate = new THREE.Mesh(
     new THREE.BoxGeometry(width, TRAP_THICKNESS, TRAP_DEPTH),
@@ -100,7 +95,9 @@ export function createIonTrap(n) {
     markPart(rail, "rfRail");
     state.three.trapRails.push(rail);
   }
+}
 
+function addTrapPads(group, width) {
   // The direct-current control electrodes, segmented along the chain on both
   // sides of the RF rails. One instanced mesh per side. The spacing divides
   // `SPACING` and the grid is centred on zero, so a pair always sits right
@@ -128,26 +125,29 @@ export function createIonTrap(n) {
     markPart(pads, "pad");
     state.three.trapPads.push({ mesh: pads, padX0, padCount });
   }
+}
 
+function addZoneSeams(group, n) {
   // Subtle insulating seams split the segmented DC electrodes into zones of
   // `TRAP_ZONE_SIZE` ions. A long chain is controlled zone by zone, not as one
   // continuous pair of rows; the seams make that grouping readable.
-  if (n > TRAP_ZONE_SIZE) {
-    const seamGeometry = new THREE.BoxGeometry(
-      0.07, 0.03, 2 * TRAP_PAD_Z + TRAP_PAD_LENGTH + 0.12
-    );
-    const seamMaterial = new THREE.MeshStandardMaterial({
-      color: ZONE_SEAM_COLOR, roughness: 0.55, metalness: 0.4,
-    });
-    for (let zone = TRAP_ZONE_SIZE; zone < n; zone += TRAP_ZONE_SIZE) {
-      const x = (zone - (n - 1) / 2 - 0.5) * SPACING;
-      const seam = new THREE.Mesh(seamGeometry, seamMaterial);
-      seam.position.set(x, TRAP_TOP + 0.015, 0);
-      group.add(seam);
-      markPart(seam, "substrate");
-    }
+  if (n <= TRAP_ZONE_SIZE) return;
+  const seamGeometry = new THREE.BoxGeometry(
+    0.07, 0.03, 2 * TRAP_PAD_Z + TRAP_PAD_LENGTH + 0.12
+  );
+  const seamMaterial = new THREE.MeshStandardMaterial({
+    color: ZONE_SEAM_COLOR, roughness: 0.55, metalness: 0.4,
+  });
+  for (let zone = TRAP_ZONE_SIZE; zone < n; zone += TRAP_ZONE_SIZE) {
+    const x = (zone - (n - 1) / 2 - 0.5) * SPACING;
+    const seam = new THREE.Mesh(seamGeometry, seamMaterial);
+    seam.position.set(x, TRAP_TOP + 0.015, 0);
+    group.add(seam);
+    markPart(seam, "substrate");
   }
+}
 
+function addCarrier(group, width, substrateBottom) {
   // The ceramic chip carrier under the substrate, with its gold bond pads.
   const carrier = new THREE.Mesh(
     new THREE.BoxGeometry(
@@ -161,7 +161,9 @@ export function createIonTrap(n) {
   carrier.position.set(0, carrierY, 0);
   group.add(carrier);
   markPart(carrier, "trapMount");
+}
 
+function addCarrierScrews(group, width, substrateBottom) {
   // Four socket-head screws clamp the carrier corners to the copper mount.
   const screwMaterial = new THREE.MeshStandardMaterial({
     color: 0x4a4d52, roughness: 0.3, metalness: 0.9,
@@ -183,21 +185,33 @@ export function createIonTrap(n) {
       markPart(socket, "trapMount");
     }
   }
+}
 
+function wireLayout(width, substrateBottom) {
+  const padSpan = width - 1.2;
+  return {
+    substrateBottom,
+    wireMaterial: new THREE.MeshStandardMaterial({
+      color: WIRE_COLOR, roughness: 0.32, metalness: 0.95,
+    }),
+    bondZ: TRAP_DEPTH / 2 + 0.44,
+    chipZ: TRAP_DEPTH / 2 - 0.16,
+    padSpan,
+    wireCount: Math.max(8, Math.floor(padSpan / 0.52)),
+    busWidth: width - 0.7,
+  };
+}
+
+function addBondPads(group, layout) {
   // Individual gold bond pads on the chip edge and on the carrier, joined by a
   // thin gold bus trace down each side of the carrier.
-  const wireMaterial = new THREE.MeshStandardMaterial({
-    color: WIRE_COLOR, roughness: 0.32, metalness: 0.95,
-  });
-  const bondZ = TRAP_DEPTH / 2 + 0.44;
-  const chipZ = TRAP_DEPTH / 2 - 0.16;
-  const padSpan = width - 1.2;
-  const wireCount = Math.max(8, Math.floor(padSpan / 0.52));
+  const { wireMaterial, bondZ, chipZ, padSpan, wireCount, substrateBottom, busWidth } = layout;
   const bondPadGeometry = new THREE.BoxGeometry(0.26, 0.028, 0.26);
   const carrierPads = new THREE.InstancedMesh(bondPadGeometry, wireMaterial, wireCount * 2);
   const chipPads = new THREE.InstancedMesh(bondPadGeometry, wireMaterial, wireCount * 2);
   carrierPads.frustumCulled = false;
   chipPads.frustumCulled = false;
+  const dummy = new THREE.Object3D();
   let padIndex = 0;
   for (const side of [-1, 1]) {
     for (let i = 0; i < wireCount; i++) {
@@ -212,10 +226,7 @@ export function createIonTrap(n) {
       chipPads.setMatrixAt(padIndex, dummy.matrix);
       padIndex++;
     }
-    const bus = new THREE.Mesh(
-      new THREE.BoxGeometry(width - 0.7, 0.018, 0.06),
-      wireMaterial
-    );
+    const bus = new THREE.Mesh(new THREE.BoxGeometry(busWidth, 0.018, 0.06), wireMaterial);
     bus.position.set(0, substrateBottom + 0.009, side * (bondZ + 0.18));
     group.add(bus);
     markPart(bus, "trapMount");
@@ -225,11 +236,15 @@ export function createIonTrap(n) {
     group.add(pads);
     markPart(pads, "trapMount");
   }
+}
 
+function addWireBonds(group, layout) {
   // Gold wire bonds from the chip edge pads to the carrier pads.
+  const { wireMaterial, bondZ, chipZ, padSpan, wireCount, substrateBottom } = layout;
   const wireGeometry = new THREE.CylinderGeometry(0.014, 0.014, 1, 5);
   const wires = new THREE.InstancedMesh(wireGeometry, wireMaterial, wireCount * 2);
   wires.frustumCulled = false;
+  const dummy = new THREE.Object3D();
   const from = new THREE.Vector3();
   const to = new THREE.Vector3();
   let wireIndex = 0;
@@ -245,7 +260,9 @@ export function createIonTrap(n) {
   wires.instanceMatrix.needsUpdate = true;
   group.add(wires);
   markPart(wires, "trapMount");
+}
 
+function addTrapMount(group, width, substrateBottom) {
   // The copper mounting block that holds the carrier above the table.
   const baseHeight = 0.1;
   const base = new THREE.Mesh(
@@ -265,7 +282,9 @@ export function createIonTrap(n) {
   mount.position.set(0, (TABLE_TOP + baseHeight + mountTop) / 2, 0);
   group.add(mount);
   markPart(mount, "trapMount");
+}
 
+function addGlowStrips(group, n) {
   // Glow strips over the electrodes under an ion, plus over the RF rail
   // segments next to it, to mark the target of the current step.
   const glowPadGeometry = new THREE.BoxGeometry(
@@ -301,8 +320,99 @@ export function createIonTrap(n) {
     }
     state.three.trapGlow.push(strips);
   }
+}
 
+/** Build the trap chip for a chain of `n` ions and add its target glows to the state. */
+export function createIonTrap(n) {
+  const group = new THREE.Group();
+  const width = (n - 1) * SPACING + 2 * TRAP_MARGIN;
+  const substrateBottom = TRAP_TOP - TRAP_THICKNESS;
+  addTrapSubstrate(group, width);
+  addTrapPads(group, width);
+  addZoneSeams(group, n);
+  addCarrier(group, width, substrateBottom);
+  addCarrierScrews(group, width, substrateBottom);
+  const layout = wireLayout(width, substrateBottom);
+  addBondPads(group, layout);
+  addWireBonds(group, layout);
+  addTrapMount(group, width, substrateBottom);
+  addGlowStrips(group, n);
   return group;
+}
+
+function targetFlags(n) {
+  const targets = new Array(n).fill(false);
+  const zones = new Array(Math.max(1, Math.ceil(n / TRAP_ZONE_SIZE))).fill(false);
+  let anyTarget = false;
+  for (let i = 0; i < n; i++) {
+    const qubit = state.qubits[i];
+    if (qubit && qubit.isTarget) {
+      targets[i] = true;
+      zones[Math.floor(i / TRAP_ZONE_SIZE)] = true;
+      anyTarget = true;
+    }
+  }
+  return { targets, zones, anyTarget };
+}
+
+function nearestIon(x, n) {
+  let near = Math.round(x / SPACING + (n - 1) / 2);
+  near = Math.max(0, Math.min(n - 1, near));
+  const nearX = (near - (n - 1) / 2) * SPACING;
+  return { near, distance: Math.abs(x - nearX) };
+}
+
+function padLevel(near, distance, flags) {
+  if (flags.targets[near] && distance <= TRAP_PAD_SPACING * 0.6) return 1;
+  if (flags.zones[Math.floor(near / TRAP_ZONE_SIZE)]) return 0.22;
+  return 0;
+}
+
+function padAmount(level, time, x) {
+  // A small live voltage ripple on every pad, never above the target cue.
+  const live = 0.025 + 0.015 * Math.sin(time * 0.0015 + x * 0.55);
+  return Math.max(live, level);
+}
+
+function applyPadColor(mesh, p, amount) {
+  if (amount >= 0.999) PAD_SCRATCH.copy(PAD_FIELD_COLOR);
+  else PAD_SCRATCH.copy(PAD_BASE_COLOR).lerp(PAD_FIELD_COLOR, amount);
+  mesh.setColorAt(p, PAD_SCRATCH);
+}
+
+function updatePads(time, n, flags) {
+  for (const entry of state.three.trapPads) {
+    const { mesh, padX0, padCount } = entry;
+    for (let p = 0; p < padCount; p++) {
+      const x = padX0 + p * TRAP_PAD_SPACING;
+      const { near, distance } = nearestIon(x, n);
+      const amount = padAmount(padLevel(near, distance, flags), time, x);
+      applyPadColor(mesh, p, amount);
+    }
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+}
+
+function updateRails(time, anyTarget) {
+  if (!state.three.trapRails) return;
+  const rf = 0.05 + 0.035 * Math.sin(time * 0.004);
+  const boost = anyTarget ? 0.12 * (0.7 + 0.3 * Math.sin(time * 0.008)) : 0;
+  for (const rail of state.three.trapRails) {
+    rail.material.emissive.setRGB(0.6, 0.52, 0.4);
+    rail.material.emissiveIntensity = rf + boost;
+  }
+}
+
+function updateGlows(time) {
+  const rows = state.three.trapGlow;
+  for (let i = 0; i < rows.length; i++) {
+    const qubit = state.qubits[i];
+    const target = qubit && qubit.isTarget;
+    const glow = target ? GLOW_OPACITY * (0.7 + 0.3 * Math.sin(time * 0.008)) : 0;
+    for (const strip of rows[i]) {
+      strip.material.opacity += (glow - strip.material.opacity) * 0.12;
+    }
+  }
 }
 
 /**
@@ -312,53 +422,11 @@ export function createIonTrap(n) {
  * the chain.
  */
 export function updateTrap(time) {
-  const rows = state.three.trapGlow;
   const n = state.qubits.length;
   if (n > 0 && state.three.trapPads && state.three.trapPads.length) {
-    const targets = new Array(n).fill(false);
-    const zones = new Array(Math.max(1, Math.ceil(n / TRAP_ZONE_SIZE))).fill(false);
-    let anyTarget = false;
-    for (let i = 0; i < n; i++) {
-      if (state.qubits[i] && state.qubits[i].isTarget) {
-        targets[i] = true;
-        zones[Math.floor(i / TRAP_ZONE_SIZE)] = true;
-        anyTarget = true;
-      }
-    }
-    for (const entry of state.three.trapPads) {
-      const { mesh, padX0, padCount } = entry;
-      for (let p = 0; p < padCount; p++) {
-        const x = padX0 + p * TRAP_PAD_SPACING;
-        let near = Math.round(x / SPACING + (n - 1) / 2);
-        near = Math.max(0, Math.min(n - 1, near));
-        const nearX = (near - (n - 1) / 2) * SPACING;
-        const distance = Math.abs(x - nearX);
-        let level = 0;
-        if (targets[near] && distance <= TRAP_PAD_SPACING * 0.6) level = 1;
-        else if (zones[Math.floor(near / TRAP_ZONE_SIZE)]) level = 0.22;
-        // A small live voltage ripple on every pad, never above the target cue.
-        const live = 0.025 + 0.015 * Math.sin(time * 0.0015 + x * 0.55);
-        const amount = Math.max(live, level);
-        if (amount >= 0.999) PAD_SCRATCH.copy(PAD_FIELD_COLOR);
-        else PAD_SCRATCH.copy(PAD_BASE_COLOR).lerp(PAD_FIELD_COLOR, amount);
-        mesh.setColorAt(p, PAD_SCRATCH);
-      }
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
-    if (state.three.trapRails) {
-      const rf = 0.05 + 0.035 * Math.sin(time * 0.004);
-      const boost = anyTarget ? 0.12 * (0.7 + 0.3 * Math.sin(time * 0.008)) : 0;
-      for (const rail of state.three.trapRails) {
-        rail.material.emissive.setRGB(0.6, 0.52, 0.4);
-        rail.material.emissiveIntensity = rf + boost;
-      }
-    }
+    const flags = targetFlags(n);
+    updatePads(time, n, flags);
+    updateRails(time, flags.anyTarget);
   }
-  for (let i = 0; i < rows.length; i++) {
-    const target = state.qubits[i] && state.qubits[i].isTarget;
-    const glow = target ? GLOW_OPACITY * (0.7 + 0.3 * Math.sin(time * 0.008)) : 0;
-    for (const strip of rows[i]) {
-      strip.material.opacity += (glow - strip.material.opacity) * 0.12;
-    }
-  }
+  updateGlows(time);
 }

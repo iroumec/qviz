@@ -8,10 +8,10 @@ Run with: python resources/scripts/demo_transpiler.py
 
 from __future__ import annotations
 
+from _common import bell
 from qiskit.providers.basic_provider import BasicSimulator
 from qiskit.providers.fake_provider import GenericBackendV2
 
-from _common import bell
 from backend.core.provider import provider
 from backend.core.transpiler import transpiler
 

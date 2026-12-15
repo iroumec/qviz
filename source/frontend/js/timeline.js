@@ -147,38 +147,42 @@ function describe(step) {
     `${TEXT.fidelity} ${step.cumulative_fidelity.toFixed(2)} %`;
 }
 
-/** Draw the circuit of a loaded visualization: one wire per qubit, one column per step. */
-export function buildTimeline(data) {
-  const body = document.getElementById("timelineBody");
-  const count = data.total_qubits;
-  const steps = data.steps;
-  view.gates = [];
-  view.names = [];
-  view.wires = [];
-  view.playhead = null;
-  if (document.getElementById("timeline").classList.contains("collapsed")) {
-    view.pending = data;
-    view.virtual = false;
-    view.grid = null;
-    view.scroll = null;
-    view.nodes.clear();
-    view.renderedFirst = -1;
-    view.renderedLast = -1;
-    body.innerHTML = `<p class="tl-empty">${TEXT.empty}</p>`;
-    return;
-  }
-  view.pending = null;
-  body.innerHTML = "";
-  if (steps.length === 0) {
-    body.innerHTML = `<p class="tl-empty">${TEXT.empty}</p>`;
-    return;
-  }
+function showEmptyTimeline(body) {
+  body.innerHTML = `<p class="tl-empty">${TEXT.empty}</p>`;
+}
 
+function deferTimeline(body, data) {
+  view.pending = data;
+  view.virtual = false;
+  view.grid = null;
+  view.scroll = null;
+  view.nodes.clear();
+  view.renderedFirst = -1;
+  view.renderedLast = -1;
+  showEmptyTimeline(body);
+}
+
+function addQubitRow(grid, q, stepCount) {
+  const name = document.createElement("div");
+  name.className = "tl-name";
+  name.textContent = qubitLabel(q);
+  name.style.gridArea = `${q + 2} / 1`;
+  grid.appendChild(name);
+  view.names.push(name);
+
+  const wire = document.createElement("div");
+  wire.className = "tl-wire";
+  wire.style.gridArea = `${q + 2} / 2 / ${q + 3} / ${stepCount + 2}`;
+  grid.appendChild(wire);
+  view.wires.push(wire);
+}
+
+function createTimelineGrid(count, stepCount) {
   // Row 1 holds the step numbers; the qubit q is in row q + 2. Column 1 holds
   // the names; the step s is in column s + 1.
   const grid = document.createElement("div");
   grid.className = "tl-grid";
-  grid.style.gridTemplateColumns = `max-content repeat(${steps.length}, var(--tl-col))`;
+  grid.style.gridTemplateColumns = `max-content repeat(${stepCount}, var(--tl-col))`;
   grid.style.gridTemplateRows = `var(--tl-head) repeat(${count}, var(--tl-row))`;
 
   const playhead = document.createElement("div");
@@ -192,21 +196,12 @@ export function buildTimeline(data) {
   corner.style.gridArea = "1 / 1";
   grid.appendChild(corner);
 
-  for (let q = 0; q < count; q++) {
-    const name = document.createElement("div");
-    name.className = "tl-name";
-    name.textContent = qubitLabel(q);
-    name.style.gridArea = `${q + 2} / 1`;
-    grid.appendChild(name);
-    view.names.push(name);
+  for (let q = 0; q < count; q++) addQubitRow(grid, q, stepCount);
+  return { grid, playhead };
+}
 
-    const wire = document.createElement("div");
-    wire.className = "tl-wire";
-    wire.style.gridArea = `${q + 2} / 2 / ${q + 3} / ${steps.length + 2}`;
-    grid.appendChild(wire);
-    view.wires.push(wire);
-  }
-
+function mountTimelineGrid(body, data, grid, playhead) {
+  const steps = data.steps;
   view.grid = grid;
   view.steps = steps;
   view.virtual = steps.length > VIRTUAL_THRESHOLD;
@@ -231,6 +226,29 @@ export function buildTimeline(data) {
 
   enablePan(scroll);
   enableBar(body, scroll, grid);
+}
+
+/** Draw the circuit of a loaded visualization: one wire per qubit, one column per step. */
+export function buildTimeline(data) {
+  const body = document.getElementById("timelineBody");
+  const steps = data.steps;
+  view.gates = [];
+  view.names = [];
+  view.wires = [];
+  view.playhead = null;
+  if (document.getElementById("timeline").classList.contains("collapsed")) {
+    deferTimeline(body, data);
+    return;
+  }
+  view.pending = null;
+  body.innerHTML = "";
+  if (steps.length === 0) {
+    showEmptyTimeline(body);
+    return;
+  }
+
+  const { grid, playhead } = createTimelineGrid(data.total_qubits, steps.length);
+  mountTimelineGrid(body, data, grid, playhead);
 }
 
 /** The width of one column in pixels, from the CSS variable of the strip. */
@@ -315,6 +333,18 @@ export function windowRange(scrollLeft, clientWidth, column, total) {
   return [first, Math.max(first, last)];
 }
 
+function removeStepsOutside(first, last) {
+  for (const index of [...view.nodes.keys()]) {
+    if (index < first || index > last) removeStep(index);
+  }
+}
+
+function renderStepsInside(first, last) {
+  for (let index = first; index <= last; index++) {
+    if (!view.nodes.has(index)) renderStep(index);
+  }
+}
+
 /** Build the steps around the current scroll position, and drop the rest. */
 function renderWindow(force = false) {
   if (!view.virtual || !view.scroll) return;
@@ -322,12 +352,8 @@ function renderWindow(force = false) {
     view.scroll.scrollLeft, view.scroll.clientWidth, columnWidth(), view.steps.length
   );
   if (!force && first === view.renderedFirst && last === view.renderedLast) return;
-  for (const index of [...view.nodes.keys()]) {
-    if (index < first || index > last) removeStep(index);
-  }
-  for (let index = first; index <= last; index++) {
-    if (!view.nodes.has(index)) renderStep(index);
-  }
+  removeStepsOutside(first, last);
+  renderStepsInside(first, last);
   view.renderedFirst = first;
   view.renderedLast = last;
 }
@@ -502,6 +528,21 @@ export function highlightStep(index) {
   centerStep(index);
 }
 
+function pickedStepIsVisible(current, scroll) {
+  const left = current.offsetLeft;
+  const right = left + current.offsetWidth;
+  return left >= scroll.scrollLeft + 60 && right <= scroll.scrollLeft + scroll.clientWidth;
+}
+
+function centerTop(current, scroll) {
+  let top = scroll.scrollTop;
+  if (current.offsetTop < top) top = current.offsetTop - 22;
+  else if (current.offsetTop + current.offsetHeight > top + scroll.clientHeight) {
+    top = current.offsetTop + current.offsetHeight - scroll.clientHeight + 6;
+  }
+  return top;
+}
+
 // Scroll so that the current column is in the middle and its first wire is
 // visible. Only the strip scrolls, never the page.
 function centerStep(index, mode) {
@@ -512,19 +553,10 @@ function centerStep(index, mode) {
   const scroll = view.scroll;
   // A click on a gate that is already in view must not move the strip under the
   // pointer: it only scrolls when the column is cut off.
-  if (view.picked) {
-    const left = current.offsetLeft;
-    const right = left + current.offsetWidth;
-    const visible = left >= scroll.scrollLeft + 60 && right <= scroll.scrollLeft + scroll.clientWidth;
-    if (visible) return;
-  }
+  if (view.picked && pickedStepIsVisible(current, scroll)) return;
   const reduced = state.view.reducedMotion;
   const behavior = reduced || mode === "auto" ? "auto" : "smooth";
   const left = current.offsetLeft + current.offsetWidth / 2 - scroll.clientWidth / 2;
-  let top = scroll.scrollTop;
-  if (current.offsetTop < top) top = current.offsetTop - 22;
-  else if (current.offsetTop + current.offsetHeight > top + scroll.clientHeight) {
-    top = current.offsetTop + current.offsetHeight - scroll.clientHeight + 6;
-  }
+  const top = centerTop(current, scroll);
   scroll.scrollTo({ left: Math.max(0, left), top: Math.max(0, top), behavior });
 }

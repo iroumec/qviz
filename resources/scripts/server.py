@@ -65,7 +65,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
-    def do_GET(self) -> None:  # noqa: N802 - name fixed by http.server
+    def do_GET(self) -> None:
         """Send the viewer for ``/`` and the file for any other path."""
         path = urlparse(self.path).path
         if any(part in _BLOCKED for part in Path(path).parts):
@@ -86,7 +86,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(HTTPStatus.NOT_FOUND)
         return None
 
-    def do_OPTIONS(self) -> None:  # noqa: N802 - name fixed by http.server
+    def do_OPTIONS(self) -> None:
         """Tell the viewer that this server has the Python services."""
         path = urlparse(self.path).path
         if path not in (COMPILE_PATH, SAMPLE_PATH):
@@ -97,24 +97,32 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def do_POST(self) -> None:  # noqa: N802 - name fixed by http.server
+    def do_POST(self) -> None:
         """Run the service named by the path on the body of the request."""
         url = urlparse(self.path)
         if url.path not in (COMPILE_PATH, SAMPLE_PATH):
             self._reply(HTTPStatus.NOT_FOUND, {"error": f"no such service: {url.path}"})
             return
         compiling = url.path == COMPILE_PATH
+        text = self._read_body(compiling)
+        if text is None:
+            return
+        self._run_service(url, compiling, text)
+
+    def _read_body(self, compiling: bool) -> str | None:
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             length = -1
         if length < 0:
             self._reply(HTTPStatus.BAD_REQUEST, {"error": "bad Content-Length"})
-            return
+            return None
         if length > (2 * config.MAX_QASM_CHARS if compiling else MAX_SAMPLE_BYTES):
             self._reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "body too big"})
-            return
-        text = self.rfile.read(length).decode("utf-8", errors="replace")
+            return None
+        return self.rfile.read(length).decode("utf-8", errors="replace")
+
+    def _run_service(self, url: Any, compiling: bool, text: str) -> None:
         query = parse_qs(url.query)
         shots = query.get("shots", ["1024"])[0]
         try:

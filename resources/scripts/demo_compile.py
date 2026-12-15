@@ -7,11 +7,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from _common import ghz3
 from qiskit.providers.basic_provider import BasicSimulator
 
-from _common import ghz3
-from examples import bell
 from backend import compile, export
+from examples import bell
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "out"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from backend.core.metrics import metrics
 from backend.core.model import (
     BackendInfo,
     NativeCircuit,
@@ -12,7 +13,6 @@ from backend.core.model import (
     VectorizedCircuit,
     VectorizedStep,
 )
-from backend.core.metrics import metrics
 from backend.core.provider import profiles
 
 
@@ -138,3 +138,28 @@ def test_ideal_profile():
         assert step.cumulative_fidelity == pytest.approx(100.0)
         assert step.cumulative_cost == pytest.approx(0.0)
         assert step.vibration == (0.0, 0.0)
+
+def test_trajectory_is_propagated_to_measured_steps():
+    info = _info(_HAND_PROFILE)
+    ops = [
+        NativeOp("gpi", (0,), phases=(0.0,)),
+        NativeOp("ms", (0, 1), phases=(0.0, 0.0), angle=0.25),
+    ]
+    trajectory = (((0.0, 0.0, 1.0), (0.0, 0.0, -1.0)),) * 2
+    steps = tuple(
+        VectorizedStep(
+            index=index + 1,
+            op=op,
+            states=((0.0, 0.0, 0.0),) * 2,
+            probabilities=((0.5, 0.5),) * 2,
+            virtual_z=(0.0,) * 2,
+            trajectory=trajectory if op.name == "ms" else None,
+        )
+        for index, op in enumerate(ops)
+    )
+    native = NativeCircuit(backend=info, num_qubits=2, ops=tuple(ops))
+    measured = metrics.measure(
+        VectorizedCircuit(native=native, steps=steps), info, shots=1
+    )
+    assert measured.steps[0].trajectory is None
+    assert measured.steps[1].trajectory == trajectory

@@ -55,13 +55,9 @@ def _steps_of(data: Any) -> tuple[int, list[Mapping]]:
     return total, list(steps)
 
 
-def _op_of(raw: Any, previous_z: list[float], num_qubits: int, index: int) -> NativeOp:
-    """Rebuild one native operation, updating the running ``virtual_z``."""
-    if not isinstance(raw, Mapping):
-        raise _malformed(index, "not a dictionary")
-    name = raw.get("operation")
-    if name not in get_args(OpName):
-        raise _malformed(index, f"unknown operation {name!r}")
+def _targets_of(
+    raw: Mapping, name: str, num_qubits: int, index: int
+) -> tuple[int, ...]:
     targets = raw.get("targets")
     if (
         not isinstance(targets, Sequence)
@@ -70,30 +66,51 @@ def _op_of(raw: Any, previous_z: list[float], num_qubits: int, index: int) -> Na
         or len(set(targets)) != len(targets)
     ):
         raise _malformed(index, f"invalid targets {targets!r} for {name!r}")
-    targets = tuple(targets)
+    return tuple(targets)
 
+
+def _phases_of(raw: Mapping, name: str, index: int) -> tuple[float, ...]:
+    values = raw.get("phases")
+    if not isinstance(values, Sequence) or len(values) != _ARITY[name]:
+        raise _malformed(index, f"'phases' needs {_ARITY[name]} value(s)")
+    return tuple(_number(v, "phase", index) for v in values)
+
+
+def _build_op(
+    name: OpName,
+    targets: tuple[int, ...],
+    raw: Mapping,
+    accumulated: list[float],
+    previous_z: list[float],
+    index: int,
+) -> NativeOp:
+    if name == "virtual_z":
+        qubit = targets[0]
+        rotation = (accumulated[qubit] - previous_z[qubit]) % constants.TWO_PI
+        return NativeOp(name, targets, z_rotation=rotation)
+    phases: tuple[float, ...] = ()
+    if name in ("gpi", "gpi2", "ms"):
+        phases = _phases_of(raw, name, index)
+    angle = None
+    if name in ("ms", "zz"):
+        angle = _number(raw.get("angle"), "angle", index)
+    return NativeOp(name, targets, phases=phases, angle=angle)
+
+
+def _op_of(raw: Any, previous_z: list[float], num_qubits: int, index: int) -> NativeOp:
+    """Rebuild one native operation, updating the running ``virtual_z``."""
+    if not isinstance(raw, Mapping):
+        raise _malformed(index, "not a dictionary")
+    name = raw.get("operation")
+    if name not in get_args(OpName):
+        raise _malformed(index, f"unknown operation {name!r}")
+    targets = _targets_of(raw, name, num_qubits, index)
     accumulated = raw.get("virtual_z")
     if not isinstance(accumulated, Sequence) or len(accumulated) != num_qubits:
         raise _malformed(index, "'virtual_z' must have one value per qubit")
-    accumulated = [_number(v, "virtual_z", index) for v in accumulated]
-
-    op: NativeOp
-    if name == "virtual_z":
-        q = targets[0]
-        rotation = (accumulated[q] - previous_z[q]) % constants.TWO_PI
-        op = NativeOp(name, targets, z_rotation=rotation)
-    else:
-        phases: tuple[float, ...] = ()
-        if name in ("gpi", "gpi2", "ms"):
-            values = raw.get("phases")
-            if not isinstance(values, Sequence) or len(values) != _ARITY[name]:
-                raise _malformed(index, f"'phases' needs {_ARITY[name]} value(s)")
-            phases = tuple(_number(v, "phase", index) for v in values)
-        angle = None
-        if name in ("ms", "zz"):
-            angle = _number(raw.get("angle"), "angle", index)
-        op = NativeOp(name, targets, phases=phases, angle=angle)
-    previous_z[:] = accumulated
+    accumulated_values = [_number(v, "virtual_z", index) for v in accumulated]
+    op = _build_op(name, targets, raw, accumulated_values, previous_z, index)
+    previous_z[:] = accumulated_values
     return op
 
 

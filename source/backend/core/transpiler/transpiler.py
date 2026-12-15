@@ -199,6 +199,6 @@ def _transpile_generic(backend: Any, circuit: QuantumCircuit) -> TranspiledCircu
             result = qiskit_transpile(
                 circuit, basis_gates=list(_FALLBACK_BASIS), optimization_level=1
             )
-        except Exception as exc2:  # noqa: BLE001
+        except Exception as exc2:
             raise TranspilationError(f"could not transpile circuit: {exc2}") from exc2
     return _as_transpiled(result, source="qiskit")

@@ -15,16 +15,21 @@ smaller files: `resources/make/Makefile.git` for the branch workflow and
 | Command | What it does |
 | --- | --- |
 | `make venv` | Creates `.venv`. |
-| `make install` | Installs the package in editable mode with the development extras (`pytest`, `pytest-cov`, `jsonschema`, `flake8`, `pydocstyle`). |
-| `make install-js` | Installs the JavaScript linters from `pnpm-lock.yaml` with pnpm, through corepack (Node.js is needed). |
+| `make install` | Installs the package in editable mode with the development extras (`pytest`, `pytest-cov`, `jsonschema`, `import-linter`, `radon`, `ruff`, `vulture`). |
+| `make install-js` | Installs the JavaScript development tools from `pnpm-lock.yaml` with pnpm, through corepack (Node.js is needed). |
 | `make install-requirements` | Installs `requirements.txt`, the list that Qollab reads. |
 | `make test` | Runs the whole suite with `pytest source/tests/ -v`. |
 | `make coverage` | Runs the suite with `pytest-cov` and fails under 90 % of the backend. |
-| `make lint` | Runs `flake8` and `pydocstyle` on the library, the examples, the adapters, the scripts and the tests, and `make lint-js` for the viewer. |
+| `make lint` | Runs every Python and viewer quality check: `lint-python`, `lint-js`, `architecture`, `dead-code`, `duplicates` and `maintainability`. |
+| `make lint-python` | Runs Ruff on the library, the examples, the adapters, the scripts and the tests. |
 | `make lint-js` | Runs `node --check` on every viewer module and then ESLint (skipped when Node is not installed; ESLint needs `make install-js`). |
+| `make architecture` | Runs Import Linter for the Python import contracts and dependency-cruiser for the viewer module layers. |
+| `make dead-code` | Runs Vulture on the Python code and Knip on the viewer. |
+| `make duplicates` | Runs jscpd on the Python and viewer code. |
+| `make maintainability` | Runs Radon and fails if any Python file falls below maintainability grade A. |
 | `make audit-js` | Runs `pnpm audit --audit-level=high` (needs network). |
 | `make demo M=<module>` | Runs `resources/scripts/demo_<module>.py`. |
-| `make verify` | Runs the tests with coverage, the linters and the Qollab package build, the same checks as CI. |
+| `make verify` | Runs the tests with coverage, all the quality checks and the Qollab package build, the same checks as CI. |
 
 ### Producing and serving {.unnumbered}
 
@@ -57,6 +62,26 @@ The SVG files are committed, so building the book does not need PlantUML.
 | `make check` | Verifies the Quarto toolchain. |
 | `make clean` | Removes `documentation/_book` and the caches. |
 
+## Automated quality gates {.unnumbered}
+
+The rules are summarised on [Engineering practices](../architecture/engineering-practices.qmd)
+and enforced by small, fast tools that run in `make lint` and in CI.
+
+| Tool | Configuration | Checks |
+| --- | --- | --- |
+| Ruff | `pyproject.toml` | Style, import order, docstrings, bug patterns and complexity above 10. |
+| Import Linter | `pyproject.toml` | Pipeline stages stay independent and the base modules do not import them. |
+| Vulture | command line | Unused Python code at confidence 80 or higher. |
+| Radon | command line | Every Python file keeps maintainability grade A. |
+| ESLint | `eslint.config.js` | Viewer style, complexity above 10, depth above 4, more than 40 statements or 80 lines per function. |
+| dependency-cruiser | `.dependency-cruiser.cjs` | No import cycles or orphans, and no import against the viewer layer rules. |
+| Knip | `knip.json` | Unused viewer exports, files and dependencies. |
+| jscpd | `.jscpd.json` | No duplicated block of at least 100 tokens and 8 lines. |
+
+The JavaScript tools are available after `make install-js`; the Python ones come
+with `make install`. `make lint` skips the JavaScript checks when their binaries
+are missing, so run `make install-js` before relying on a local result.
+
 ## The scripts {.unnumbered}
 
 The scripts in `resources/scripts/` are tools, not part of the library. They may use
@@ -77,14 +102,15 @@ and on every pull request.
 
 | Job | Steps |
 | --- | --- |
-| Lint | `flake8` and `pydocstyle` (as `make lint`), `pnpm run lint` (ESLint), and `resources/scripts/package_qollab.py`. |
+| Lint | Ruff, Import Linter, Vulture, Radon, ESLint, dependency-cruiser, Knip, jscpd (as `make lint`), `pnpm audit --audit-level=high`, and `resources/scripts/package_qollab.py`. |
 | Tests | `pip install -e ".[dev]"`, then `pytest`, on Python 3.12, 3.13 and 3.14. |
 | Documentation | `quarto render documentation --to html`. |
 
 A new run of the same branch cancels the previous one. The token has read-only
 permissions. The workflow repeats the Makefile commands, but it installs the
 JavaScript tools with pnpm first; run `make install-js` locally so `make lint`
-runs ESLint too and the local result matches CI.
+runs ESLint, dependency-cruiser, Knip and jscpd too and the local result matches
+CI.
 
 ## Branches and commits {.unnumbered}
 

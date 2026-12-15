@@ -9,12 +9,14 @@ in it, and shows which parts of the library may depend on which.
 main.py                     Entry point of the Qollab Python project.
 qollab_api.py               The functions that Qollab pages call (they return text).
 requirements.txt            Dependencies for Qollab (kept equal to pyproject.toml).
-pyproject.toml              Packaging, dependencies and tool settings.
-package.json, pnpm-lock.yaml   ESLint and the JS development tools (Node.js).
-eslint.config.js            The ESLint configuration of the viewer.
+pyproject.toml              Packaging, dependencies and Python tool settings (Ruff, Import Linter, pytest).
+package.json, pnpm-lock.yaml   Viewer quality tools and their lockfile (Node.js).
+eslint.config.js            Style, complexity and size rules of the viewer.
+.dependency-cruiser.cjs     Module layer rules of the viewer.
+knip.json                   Unused code configuration of the viewer.
+.jscpd.json                 Duplicate code configuration.
 Makefile                    The commands of the project (see Tooling and workflow).
-.flake8                     The style rules of flake8.
-.github/workflows/ci.yml    Continuous integration: lint and tests.
+.github/workflows/ci.yml    Continuous integration: quality checks and tests.
 README.md, LICENSE          The overview of the project and its MIT license.
 AGENTS.md, CLAUDE.md        The rules for code agents.
 
@@ -26,12 +28,11 @@ source/                     What is shipped: the library, the viewer and the tes
     index.html              Markup only.
     styles.css              The style of the viewer (becomes main.css in the package).
     js/                     The ES modules of the viewer.
-  shaders/                  GLSL: the Bloch spheres, laser, lens, phonon bus and rail.
+  shaders/                  GLSL: the Bloch spheres, laser, phonon bus and rail.
   tests/                    The pytest suite, the shared circuits and the golden file.
 
 resources/                  What supports the project.
-  examples/                 Worked circuits (Bell, GHZ, layers, the QFT adder), the catalog of the selector and .qasm files.
-  models/                   The laser model (OBJ and MTL).
+  examples/                 Worked circuits (Bell, GHZ, layers, the QFT adder and classic algorithms), the catalog of the selector and .qasm files.
   scripts/                  The demos, the generator of out/, the packager and the server.
   make/                     Makefile.git (branch workflow) and Makefile.quarto (this book).
 
@@ -42,9 +43,6 @@ documentation/              The specification, the schema and this book.
   schema/                   The JSON schema of the contract.
   internal/                 spec.md, memory.md, the working notes and the agent prompts.
   references/               Notes on the native gates of IonQ.
-
-package.json, pnpm-lock.yaml   ESLint and the JavaScript development tools.
-eslint.config.js            The ESLint configuration for the viewer.
 
 out/                        Generated: the example JSON files and their manifest.
 qollab/                     Generated: the project that is uploaded to Qollab.
@@ -139,6 +137,16 @@ module in the first column may import the ones in the second column.
 No arrow points from one stage to another. The only module with a wide view is
 `compiler`. This has a direct benefit: a stage can be tested with a hand-made
 input, without running the stages that come before it.
+
+Import Linter (`make architecture`) enforces these contracts from
+`pyproject.toml`: the pipeline stages are an independent set, the base modules
+(`model`, `errors`, `config`, `constants`, `to_qiskit`) do not import a stage or
+the compiler, the library imports no adapter or test, and no stage imports
+`compiler`. In the viewer, dependency-cruiser enforces the layer rules from
+`.dependency-cruiser.cjs`: no import cycles or orphan modules, the foundation
+imports no higher layer, the scene imports no interface module, and the
+interface does not import `main.js`. The layer map is on
+[Viewer architecture](../frontend/architecture.qmd).
 
 The adapters sit above the library and import only its public functions.
 

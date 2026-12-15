@@ -7,6 +7,7 @@ import pytest
 from qiskit.quantum_info import Operator, Statevector, partial_trace
 from qiskit_ionq import GPI2Gate, GPIGate, MSGate, ZZGate
 
+from backend.core import config
 from backend.core.model import NativeCircuit, NativeOp
 from backend.core.simulator import gpi, gpi2, ms, simulator, virtualz, zz
 from backend.core.to_qiskit import to_qiskit
@@ -182,3 +183,71 @@ def test_reduced_angles_match_the_density_matrix():
             angles.r * np.cos(angles.theta),
         )
         assert got == pytest.approx(expected, abs=1e-12)
+
+def test_only_two_qubit_gates_have_trajectory():
+    ops = [
+        NativeOp("virtual_z", (0,), z_rotation=0.3),
+        NativeOp("gpi", (0,), phases=(0.2,)),
+        NativeOp("gpi2", (1,), phases=(0.4,)),
+        NativeOp("ms", (0, 1), phases=(0.0, 0.5), angle=0.25),
+        NativeOp("zz", (0, 1), angle=0.25),
+    ]
+    steps = _simulate_ops(ops, 2).steps
+    assert [step.trajectory is not None for step in steps] == [
+        False,
+        False,
+        False,
+        True,
+        True,
+    ]
+
+def _reduced_bloch(native, qubit: int) -> tuple[float, float, float]:
+    statevector = Statevector(to_qiskit(native))
+    others = [q for q in range(native.num_qubits) if q != qubit]
+    reduced = partial_trace(statevector, others).data
+    return (
+        2 * reduced[0, 1].real,
+        -2 * reduced[0, 1].imag,
+        reduced[0, 0].real - reduced[1, 1].real,
+    )
+
+@pytest.mark.parametrize(
+    ("op_name", "targets"),
+    [("ms", (0, 2)), ("zz", (2, 0))],
+)
+def test_ms_zz_trajectory_samples_match_partial_evolution(op_name, targets):
+    phases = (0.3, 0.8) if op_name == "ms" else ()
+    prefix = [
+        NativeOp("gpi2", (0,), phases=(0.4,)),
+        NativeOp("gpi", (1,), phases=(1.1,)),
+        NativeOp("gpi", (2,), phases=(0.7,)),
+    ]
+    op = NativeOp(op_name, targets, phases=phases, angle=0.13)
+    info = make_info("ms")
+    native = NativeCircuit(backend=info, num_qubits=3, ops=(*prefix, op))
+    simulated = simulator.simulate(native)
+    step = simulated.steps[-1]
+    assert step.trajectory is not None
+    count = max(2, config.TRAJECTORY_SAMPLES)
+    assert len(step.trajectory) == len(targets)
+    assert all(len(samples) == count for samples in step.trajectory)
+
+    for k in range(count):
+        fraction = k / (count - 1)
+        if k == 0:
+            partial_ops = tuple(prefix)
+        else:
+            partial_op = NativeOp(
+                op_name,
+                targets,
+                phases=phases,
+                angle=op.angle * fraction,
+            )
+            partial_ops = (*prefix, partial_op)
+        partial_native = NativeCircuit(
+            backend=info, num_qubits=3, ops=partial_ops
+        )
+        for target_index, qubit in enumerate(targets):
+            expected = _reduced_bloch(partial_native, qubit)
+            got = _bloch_from_angles(step.trajectory[target_index][k])
+            assert got == pytest.approx(expected, abs=1e-9)

@@ -24,8 +24,9 @@ _TOP_OUTCOMES = 8
 def main(circuit: str = "bell", shots: int = 1024, entangler: str = "auto", step: int = 0) -> None:
     """Compile an example circuit, then measure one step of it.
 
-    ``circuit`` is bell, ghz3, ghz16 or layered16. ``entangler`` is auto, ms or
-    zz. ``step`` is the step to measure; 0 means the last one.
+    ``circuit`` is any name of the example catalog (for example bell, ghz3 or
+    qft3). ``entangler`` is auto, ms or zz. ``step`` is the step to measure; 0
+    means the last one.
     """
     started = time.perf_counter()
     data = compile(

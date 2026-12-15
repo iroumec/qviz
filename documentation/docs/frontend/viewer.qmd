@@ -17,7 +17,7 @@ single **chain**, one after another, so that the view resembles an ion trap; a
 grid is not used. The scene can be rotated by dragging, and the zoom is changed
 with the mouse wheel. The camera can also be moved with the keyboard: `W`, `A`,
 `S` and `D` move it on the horizontal plane (relative to where it looks), the
-space bar flies up and the left control goes down. The number of qubits and the
+space bar flies up and `Q` goes down. The number of qubits and the
 number of steps are shown, together with a live frame-rate counter, so that the
 performance can be watched.
 
@@ -48,9 +48,9 @@ mesh, with its own shaders (`laser.vert` and `laser.frag`): a box that bounds th
 segment is raymarched, and the glow is computed from the distance to the beam
 axis. One box is placed per ion, with the same instance matrix as its sphere, so
 the beam is centred on its own ion. The scene is monochrome, so the colour of a
-species is a faint tint of warm white: ytterbium (Aria, Harmony) leans violet,
-barium (Forte) leans green, and a backend without a species stays neutral. The
-beam is cut by the two uniforms
+species is a faint tint of warm white: the current IonQ systems (Aria, Harmony
+and Forte) are ytterbium, so they share a faint violet tint, and a backend
+without a known species stays neutral. The beam is cut by the two uniforms
 `uLaserMinY` and `uLaserMaxY`, which are set from `source/frontend/js/config.js`
 (`LASER_MIN_Y` and `LASER_MAX_Y`), so that it meets the lens exactly. `LASER_MAX_Y` is `LENS_Y`, so it follows the height of the device.
 
@@ -69,31 +69,55 @@ gate, and only while the step is applied, so no beam is left on. Each instance
 carries its own intensity in the `instanceActive` attribute, and moving to a step
 that does not fire the laser cancels a pulse that is still fading.
 
-The pulse depends on the gate. Its length is proportional to the didactic
-physical duration of the gate (`GATE_DURATION_US` in `config.js`): GPI2 is the
-20 µs reference, GPI is 40 µs, and MS/ZZ is 60 µs for a quarter-turn angle
-(60 µs scaled by `angle` when present, with a minimum of a quarter turn).
-`LASER_PULSE_MS` (650 ms) is the visual length of the GPI2 reference at 1×.
-The two-qubit entanglers fire both targets with a colour of their own (muted
-sand), so a two-qubit gate is told apart from a single-qubit one.
+The pulse depends on the gate. Its **estimated** physical duration comes from
+the backend timing profile (`TIMING_PROFILES` in `config.js`), with the didactic
+`GATE_DURATION_US` table as fallback: GPI2/GPI are 20 µs and 40 µs, and MS/ZZ is
+60 µs for a quarter-turn angle (scaled by `angle` when present, with a minimum
+of a quarter turn). IonQ profiles use about 135 µs for one-qubit gates and
+600 µs for two-qubit gates; Quantinuum profiles use 5.5 µs and 150 µs with the
+published example ranges shown in the panel. `LASER_PULSE_MS` (650 ms) is the
+visual length of the GPI2 reference at 1×, and the animation keeps the didactic
+proportions for every profile so it stays usable. The two-qubit entanglers fire
+both targets with a colour of their own (muted sand), so a two-qubit gate is
+told apart from a single-qubit one.
 
-| Gate | Ions | Colour | Physical duration | Visual length at 1× |
-| --- | --- | --- | --- | --- |
-| GPI2 | target | species colour | 20 µs | `LASER_PULSE_MS` (650 ms) |
-| GPI | target | species colour | 40 µs | 2 × `LASER_PULSE_MS` (1300 ms) |
-| MS, ZZ | both targets | `LASER_ENTANGLER_COLOR` (muted sand) | 60 µs × `angle` / 0.25 (at least 15 µs) | `LASER_PULSE_MS` × duration / 20 µs |
-| VirtualZ | none | — | 0 µs | a ring cue for `VIRTUAL_Z_MS` |
+Each gate also has a schematic **waveform** in the beam shader. These are visual
+signatures of the physical mechanism, not literal wavelength maps: the real
+lasers keep the same colour and differ in pulse area, detuning and modulation
+(see [The apparatus and its sources](apparatus.qmd#sec-lasers)).
 
-The species colour is a faint violet for ytterbium (Aria, Harmony), a faint green
-for barium (Forte) and neutral when the species is unknown; it is returned by `laserColorFor`
-in `source/frontend/js/laser.js`. The length and the colour of every pulse are returned
-by `laserPulseFor` in the same file, from the constants in
-`source/frontend/js/config.js`. The pulse has a flat top: it rises and falls in the
-first and last 15 % of its length.
+| Gate | Ions | Colour | Waveform | Estimated duration | Visual length at 1× |
+| --- | --- | --- | --- | --- | --- |
+| GPI2 | target | species tint | focused carrier with a fine Rabi ripple | profile: 20 µs didactic / 135 µs IonQ / 5.5 µs Quantinuum | `LASER_PULSE_MS` (650 ms) |
+| GPI | target | species tint | same focused carrier, wider, brighter and twice as long | same one-qubit estimate as the profile | 2 × `LASER_PULSE_MS` (1300 ms) |
+| MS | both targets | `LASER_ENTANGLER_COLOR` (muted sand) | wide beam whose envelope beats along the optical axis | profile × `angle` / 0.25 (at least 0.25): 60 µs didactic / 600 µs IonQ / 150 µs Quantinuum at quarter turn | `LASER_PULSE_MS` × didactic duration / 20 µs |
+| ZZ | both targets | `LASER_ENTANGLER_COLOR` (muted sand) | amplitude-modulated, phase-insensitive crossed beat | same two-qubit estimate as MS | `LASER_PULSE_MS` × didactic duration / 20 µs |
+| VirtualZ | none | — | no laser | 0 µs | a ring cue for `VIRTUAL_Z_MS` |
+
+The species tint is a faint violet for ytterbium (Aria, Harmony and Forte) and
+neutral when the species is unknown; `laserTintFor` in
+`source/frontend/js/config.js` returns it. The **waveforms** are driven by
+`LASER_GATE_STYLES` in the same file and applied by `applyLaserPulse` in
+`source/frontend/js/laser.js` through the uniforms `uLaserRadius`,
+`uLaserEnergy`, `uLaserForm`, `uLaserBeat`, `uPulseSpeed` and `uLaserStrength`
+of `laser.frag`. The length and the colour of every pulse are returned by
+`laserPulseFor` in `laser.js`. The pulse has a flat top: it rises and falls in
+the first and last 15 % of its length.
+
+The durations are **estimates**, not a calibration of a particular machine. The
+profile chosen for a backend is shown in the Simulation details panel (for
+example `IonQ` or `Quantinuum`, marked as an estimate, with the published or
+example single-qubit and two-qubit ranges); the step panel shows the estimated
+duration of the current step and its accumulated time, with the profile source
+in the tooltip. IonQ publishes roughly 135 µs for an Aria single-qubit gate and
+600 µs for a two-qubit gate, while Quantinuum gate examples are in the 1–10 µs
+single-qubit and 100–200 µs two-qubit ranges and its official documentation does
+not publish exact gate times (see
+[The apparatus and its sources](apparatus.qmd#sec-timing-cues)).
 
 The **Time** selector in the top bar (`TIME_SCALES`: 0.25×, 0.5×, 1×, 2×)
 scales the animation length, the VirtualZ ring, the gate time bar and the
-sound, without changing the physical duration or accumulated time shown in the
+sound, without changing the estimated duration or accumulated time shown in the
 step panel. The small bar in the playback strip shows the current pulse
 progress (`µs / µs`).
 
@@ -271,6 +295,39 @@ switches between Spanish and English; the choice is stored in the browser and
 applied by reloading the page, because every module builds its texts when it is
 evaluated. On Qollab the same choice is applied by the generated prelude.
 
+## The guided tour {.unnumbered}
+
+The **Guía** button in the top controls (labelled **Guide** in English) turns
+the guided mode on and off. It is enabled only for a preloaded circuit with a
+tour; while it is active, a floating card over the stage shows the lesson: the
+objective, what to watch during the simulation, a list of milestones and, when
+the circuit has a clear outcome, a prediction with a **Measure final state**
+button. The right panel stays free for the probabilities and the step details.
+
+The card also explains **why these native gates**: GPI and GPI2 are laser pulses
+that turn one ion about an equatorial axis, VirtualZ is a phase shift with no
+pulse at all, and MS or ZZ entangles two ions through a collective motional mode
+of the chain.
+
+- The guide starts off. The button and the card's close button turn it off
+  again; the mode is remembered while switching between preloaded circuits.
+- Each milestone names the step where it happens. Clicking it jumps to that
+  step, and the current milestone is highlighted while the simulation advances.
+- The prediction is compared with reality through the existing measurement: the
+  button jumps to the last step and opens the measurement window, which shows
+  the sampled bitstrings.
+- Every circuit of `out/manifest.json` (the catalog plus the QFT adder) has a
+  tour: `bell`, `bell_distant`, `ghz3`, `qft3`, `grover2`, `grover3`, `shor`,
+  `deutsch_jozsa`, `bernstein_vazirani` and `adder_n2_1_1`.
+- A circuit loaded by hand from an OpenQASM file is added to the selector but
+  has no tour, so the button is disabled and the card stays hidden for it.
+- Milestones are resolved from the compiled sequence (`start`, `end`, a fraction
+  of the steps, or the n-th MS/ZZ gate), so a tour also works when the backend
+  translates the entangler as ZZ instead of MS, as on Forte. The metadata is in
+  `source/frontend/js/tours.js` and the card logic in
+  `source/frontend/js/lesson.js`; the JSON contract and the backend are not
+  touched.
+
 ## What is shown {.unnumbered}
 
 - One Bloch sphere per qubit. The vector of the sphere is the `(x, y, z)` vector
@@ -291,18 +348,22 @@ evaluated. On Qollab the same choice is applied by the generated prelude.
   turn and GPI2 a quarter turn about the equatorial axis `(cos φ, sin φ, 0)`, and
   the VirtualZ turns about `z` (`js/motion.js`). The turn lasts as long as the
   laser pulse. A straight line between the two ends would cross the ball and make
-  a pure state look entangled half way. The two-qubit gates do change the length,
-  so there it is blended while the direction swings along the shortest arc. The
-  axis and the angle are checked against the end state (843 single-qubit steps of
-  the example circuits match), and stepping back turns the opposite way.
+  a pure state look entangled half way. For MS/ZZ, when the step carries the
+  optional `trajectory`, the two target arrows follow the exact reduced Bloch
+  vectors sampled during the pulse (linear interpolation between samples); when
+  it is absent, the legacy animation blends the length while the direction swings
+  along the shortest arc. The step panel says which mode is active and reminds
+  that `states` is only the post-step state. The axis and the angle of the
+  single-qubit motion are checked against the end state (843 single-qubit steps
+  of the example circuits match), and stepping back turns the opposite way.
 - The axes follow the legend: by default the three are greys told apart by
   lightness, and z is vertical (|0⟩ up); each palette gives them its own colours.
 - The target qubits of the step are highlighted in warm white, and the
   corresponding sphere is brighter.
 - Each ion carries a **decoherence heat**: its colour warms towards a dull clay
   and dims as it spends the circuit idle. The heat combines the `inactivity`
-  count of the qubit with the didactic physical idle time accumulated from gate
-  durations: `1 − exp(−(inactivity / DECOHERENCE_IDLE_STEPS + idleUs / DECOHERENCE_IDLE_US))`,
+  count of the qubit with the estimated idle time accumulated from gate
+  durations of the active timing profile: `1 − exp(−(inactivity / DECOHERENCE_IDLE_STEPS + idleUs / DECOHERENCE_IDLE_US))`,
   with `DECOHERENCE_IDLE_STEPS = 30`, `DECOHERENCE_IDLE_US = 360` and a cap of
   `0.88`. The count is absolute and not a fraction of the circuit: coherence
   decays with the idle time itself (`exp(−t / T₂)`), so the same idle time gives
@@ -317,14 +378,19 @@ evaluated. On Qollab the same choice is applied by the generated prelude.
   targets (`CROSSTALK_RANGE = 1.7`, `CROSSTALK_STRENGTH = 0.32`); it never moves
   the state vector.
 - **Phase and VirtualZ cues.** While GPI or GPI2 runs on a target, a thin bar
-  through the sphere marks the equatorial rotation axis at the phase carried in
-  `phases`, with a small arrow tip and a focus spot under the addressing head.
+  through the sphere marks the equatorial rotation axis at the **logical** phase
+  carried in `phases`, with a small arrow tip and a focus spot under the
+  addressing head. The sphere stays in the logical frame because `states` live
+  there; the step panel shows both the logical phase and the physical laser
+  phase $\varphi_{\text{física}} = \varphi_{\text{lógica}} - \text{virtual\_z}[q]$ for every target, with the formula
+  and an explanation that VirtualZ is a software frame change and fires no beam.
   While a VirtualZ runs, a faint ring around the equator carries a marker that
   turns from the previous `virtual_z` value of the qubit to the new one.
 - A volumetric **laser beam** above each ion, from the lens down to the ion. It
   is dark by default and fires only for the target ions of a native gate: the
-  species tint for GPI and GPI2, and a muted-sand colour for MS and ZZ; the
-  visual length follows the didactic physical duration (see the laser paragraph
+  species tint for GPI and GPI2, a muted-sand colour for MS and ZZ, and a
+  distinct schematic waveform per gate; the visual length follows the didactic
+  proportions and the panel shows the profile estimate (see the laser paragraph
   above).
 - The probability `p(|1⟩)` of each qubit — the probability of measuring **1**,
   not 0 — is shown with a bar in the **Probabilities** panel.
@@ -343,13 +409,15 @@ evaluated. On Qollab the same choice is applied by the generated prelude.
   panel shows the initial fidelity of the backend.
 - The **Step details** panel shows a large **operation badge** (colour-coded by
   gate family) with a one-line description, the target qubits, and the fields of
-  the step with readable names (*Physical duration*, *Accumulated time*,
-  *VirtualZ*, *Accumulated fidelity*, *Accumulated cost*, …). The per-qubit
-  fields (VirtualZ, inactivity with the physical idle time in µs, purity,
-  fidelity, vibration and crosstalk) are shown as a table with one row per
-  qubit, so every value is read at a glance. The playback bar also shows a small
-  **gate-time bar** that fills with the current pulse and displays elapsed and
-  total microseconds; the **Time** selector scales only the animation speed.
+  the step with readable names (*Estimated physical duration*, *Accumulated
+  time*, *VirtualZ*, *Accumulated fidelity*, *Accumulated cost*, …), plus the
+  timing-profile estimate and source, logical and physical phases when the gate
+  carries a phase, and the trajectory note for MS/ZZ. The per-qubit fields
+  (VirtualZ, inactivity with the estimated idle time in µs, purity, fidelity,
+  vibration and crosstalk) are shown as a table with one row per qubit, so every
+  value is read at a glance. The playback bar also shows a small **gate-time
+  bar** that fills with the current pulse and displays elapsed and total
+  microseconds; the **Time** selector scales only the animation speed.
 
 The **Simulation details** panel is on the left; the **Probabilities** and
 **Step details** panels are on the right. Each one is collapsible: its title is a
@@ -360,11 +428,13 @@ Spanish names when the viewer is in Spanish).
 The `+z` axis is drawn upwards, and `|0⟩` is at the top. This follows the
 standard convention that is used by the backend.
 
-The expressions in the panels (the qubit labels, the kets, `p(|1⟩)` and the
-readout correction) are written in the LaTeX style as **inline MathML**, so the
-browser typesets them natively, with no maths library and nothing fetched at run
-time. The helpers `qubitMath`, `ketMath`, `probOneMath` and `probCorrectionMath`
-in `source/frontend/js/utils.js` build them. On the 3D canvas, where MathML cannot be
+The expressions in the panels (the qubit labels, the kets, `p(|1⟩)`, the
+readout correction and the physical-phase formula) are written in the LaTeX
+style as **inline MathML**, so the browser typesets them natively, with no maths
+library and nothing fetched at run time. The helpers `qubitMath`, `ketMath`,
+`probOneMath`, `probCorrectionMath` and `physicalPhaseMath` in
+`source/frontend/js/utils.js` build them. The docs pages use standard Quarto
+LaTeX math, rendered by MathJax. On the 3D canvas, where MathML cannot be
 drawn, the same expressions use the Unicode subscripts and angle brackets (`q₀`,
 `|0⟩`) from `qubitLabel` and `ket`.
 
@@ -447,17 +517,23 @@ page; the file selector, the load button and the measurement are at the top.
 | Slider | Jumps directly to a step. Step 0 is the initial state. |
 | Step counter | Shows the current step and the total (`step 3 / 24`). |
 | Measure | Pauses the simulation, measures the step on screen and shows the distribution of the results, with the sound of the readout. |
-| Time | Scales the gate animation (`0.25×`, `0.5×`, `1×`, `2×`) without changing the physical durations shown in the panel. |
+| Time | Scales the gate animation (`0.25×`, `0.5×`, `1×`, `2×`) without changing the estimated durations shown in the panel. |
 | Language | Switches between Spanish and English. The choice is kept in the browser and the page reloads. |
 | shots | The number of shots used by Measure (1024 by default). The `−` and `+` buttons beside it change it by one. |
 | Drag (left button) | Rotates the camera around the chain. |
 | Drag (right button) | Moves the camera in the plane of the screen; the menu of the browser does not open. |
 | Wheel | Zooms in and out. |
 | `W`, `A`, `S`, `D` | Moves the camera on the horizontal plane. |
-| Space | Flies the camera up. |
-| Left control | Moves the camera down. |
+| Space | Flies the camera up. With a text field focused it types a space; a button reached with Tab still activates with Space. |
+| `Q` | Moves the camera down. |
 | Camera buttons | Rotate, tilt, zoom and centre the camera (hold to keep moving); see *The View panel*. |
 | View and accessibility | Opens the panel with the profiles and the view options. |
+
+Browser shortcuts are never captured: the camera ignores events with Ctrl, Alt
+or Meta held, so `Ctrl+W` still belongs to the browser. Clicking a button with
+the pointer releases its focus, so pressing Space afterwards moves the camera
+instead of pressing that button again. Only Tab and Enter (or Space) keep
+activating a focused control, as usual for keyboard navigation.
 
 Step 0 is the initial state, in which every qubit is in `|0⟩`. It is not part of
 the JSON; it is added by the viewer, in the same way as the frontend is expected
@@ -512,9 +588,11 @@ done with the pointer: the left button drags to rotate, the right button drags
 to move, and the wheel zooms. The pad at the bottom right of the scene repeats
 it with buttons, in four rows: rotate, tilt, move (left, right, up, down) and
 zoom with the centre button. A button keeps acting while it is held, with the
-mouse, the touch screen or the keyboard (Enter or Space on a focused button), so
-the camera can be moved without the letter keys and without a right button. The step is announced to screen readers in a
-polite live region (*Step 3 of 7: GPI2 on q0. Fidelity 99.44 %.*).
+mouse, the touch screen or the keyboard (Tab to a button, then Enter or Space
+while it keeps focus), so the camera can be moved without the letter keys and
+without a right button. Pointer clicks blur the button so Space keeps raising
+the camera. The step is announced to screen readers in a polite live region
+(*Step 3 of 7: GPI2 on q0. Fidelity 99.44 %.*).
 
 ## Naming the parts of the scene {.unnumbered}
 
@@ -699,21 +777,25 @@ is connected is on the [viewer on Qollab](qollab.qmd) page.
 ## How the animation works {.unnumbered}
 
 The vector of each sphere is moved smoothly towards the value of the new step. A
-single-qubit gate turns it along the sphere (`js/motion.js`), and the pulse,
-phase cue, VirtualZ ring and gate-time bar follow the visual duration of the
-step (physical gate duration times the **Time** scale). A small oscillation is
-added in proportion to the `vibration` value of the qubit, so that a noisy qubit
-appears to shake. During MS/ZZ the chain oscillates along X in an axial normal
-mode (`js/phonon.js`), with the targets carrying the largest amplitude. Moving
-to a step clears the pulse, phase and VirtualZ cues of the previous one.
+single-qubit gate turns it along the sphere (`js/motion.js`); an MS/ZZ step with
+`trajectory` follows the exact samples during the pulse, and a step without it
+falls back to the legacy arc-and-blend interpolation. The pulse, phase cue,
+VirtualZ ring and gate-time bar follow the visual duration of the step (didactic
+gate duration times the **Time** scale). A small oscillation is added in
+proportion to the `vibration` value of the qubit, so that a noisy qubit appears
+to shake. During MS/ZZ the chain oscillates along X in an axial normal mode
+(`js/phonon.js`), with the targets carrying the largest amplitude. Moving to a
+step clears the pulse, phase and VirtualZ cues of the previous one.
 
 ## The fields that are read {.unnumbered}
 
 The viewer reads only the fields of the contract. The fields that are used are
 `backend`, `total_qubits`, `initial_fidelity`, and, for each step, `step`,
-`operation`, `targets`, `phases`, `angle`, `cumulative_fidelity`,
-`cumulative_cost`, `states`, `probabilities`, `virtual_z`, `inactivity`,
-`fidelities` and `vibration`.
+`operation`, `targets`, `phases`, `angle`, `trajectory` (optional, MS/ZZ only),
+`cumulative_fidelity`, `cumulative_cost`, `states`, `probabilities`, `virtual_z`,
+`inactivity`, `fidelities` and `vibration`. Timing profiles, laser durations,
+waveforms and the physical-phase formula are derived in the viewer; they are not
+fields of the JSON.
 
 ## The files of the viewer {.unnumbered}
 
@@ -726,26 +808,28 @@ holds the style, and the script starts at `source/frontend/js/main.js`.
 | `js/main.js` | The entry point: reads the view options, wires the controls, builds the scene and loads the first file. |
 | `js/settings.js` | The view options: defaults, palettes, profiles and their storage. It imports only `state.js`. |
 | `js/viewpanel.js` | The *View and accessibility* button and its panel (profiles and options), and the interface options (text size, contrast, reduced motion). |
-| `js/motion.js` | How the Bloch vector moves between steps: a rotation along the sphere for single-qubit gates, an arc with a blended length otherwise. |
+| `js/motion.js` | How the Bloch vector moves between steps: a rotation along the sphere for single-qubit gates, a linear interpolation between exact `trajectory` samples for MS/ZZ when present, and an arc with a blended length otherwise. |
 | `js/sound.js` | The sound of the gates (Web Audio): laser tones, the entangler swell and the VirtualZ click. |
 | `js/camerapad.js` | The on-screen camera buttons (rotate, tilt, zoom, centre). |
-| `js/config.js` | The constants, the URLs and the host hooks (`window.QVIZ_HOST`). |
+| `js/config.js` | The constants, the URLs, the host hooks (`window.QVIZ_HOST`), the timing profiles and `physicalPhase` ($\varphi_{\text{física}} = \varphi_{\text{lógica}} - \text{virtual\_z}[q]$). |
 | `js/state.js` | The mutable state of the viewer, in one place. |
 | `js/utils.js` | Small helpers (`showStageMessage`, `escapeHtml`, `setError`). |
 | `js/demo.js` | The small example embedded in the page. |
-| `js/shaders.js` | Loads the ten shader sources (the spheres, the lens, the laser, the phonon bus and the guide rail). |
-| `js/three-addons.js` | Loads the three.js addons, with a fallback. |
-| `js/laser.js` | Loads the laser model, and builds the volumetric beams and their colour; `laserPulseFor` maps gate operation, angle and time scale to the pulse length. |
-| `js/timing.js` | Physical gate durations, accumulated and idle time, the gate-time bar and the playback speed (`setTimeScale`). |
-| `js/phase.js` | The phase axis, arrow tip and focus spot of single-qubit gates and the VirtualZ ring marker. |
+| `js/shaders.js` | Loads the eight shader sources (the spheres, the laser, the phonon bus and the guide rail). |
+| `js/three-addons.js` | Loads the three.js `RoomEnvironment` addon, with a fallback. |
+| `js/laser.js` | Builds the procedural laser heads and volumetric beams, and applies the colour and gate waveform of each pulse (`applyLaserPulse`); `laserPulseFor` maps gate operation, backend profile, angle and time scale to the estimated duration and visual pulse length. |
+| `js/timing.js` | Profile-aware gate durations, accumulated and idle time, the gate-time bar and the playback speed (`setTimeScale`). |
+| `js/phase.js` | The phase axis, arrow tip and focus spot of single-qubit gates and the VirtualZ ring marker; the sphere axis follows the logical phase, while the panel shows the physical phase. |
 | `js/phonon.js` | Builds the phonon bus and runs the axial normal-mode mode and jiggle, and the synchronized halo of a two-qubit gate. |
 | `js/trap.js` | Builds the surface-electrode trap chip (substrate with zone seams, ground strip, RF rails, segmented DC electrodes, carrier, gold pads and traces, wire bonds, screws and copper mount) and animates live, zoned and target electrode feedback. |
 | `js/horizontal.js` | Builds the horizontal layer (the global beam, polarisation markers, phonon guide rail, fibre collimator with AOM/shutter and cable, mirror, readout objective with collection cone, and their stands) and animates it, including the intro pulse. |
 | `js/measurement.js` | Summarises the sampled shots (histogram, photon model, threshold, confidence) and runs the state-dependent fluorescence animation (readout beam, flares, photons to the objective and state badges). |
 | `js/environment.js` | Builds the vacuum chamber cutaway, the ion pump, the optical breadboard with its holes and isolation legs, the floor, the wound magnetic-field coils and posts, and sets the fog and lights. |
 | `js/scene.js` | The scene, the camera, the render loop and the frame-rate counter. |
-| `js/panels.js` | The panels (probabilities, simulation details, step details), the fidelity and the measurement. |
-| `js/data.js` | Loads a visualization and moves through its steps. |
+| `js/panels.js` | The panels (probabilities, simulation details, step details), the fidelity and the measurement; shows timing-profile estimates and ranges, logical and physical phases, and the trajectory-vs-`states` note. |
+| `js/tours.js` | Pure metadata of the guided tour of each preloaded circuit, and `resolveTour`, which places its milestones in the loaded sequence. |
+| `js/lesson.js` | The guided-tour card and its Guide toggle: renders the objective, milestones and prediction, and wires the jumps and the final measurement. |
+| `js/data.js` | Loads a visualization and moves through its steps; selects the trajectory motion, timing profile and logical/physical phase cues of each step. |
 | `js/files.js` | Pure helpers for the load flow: which file names are circuits and which manifest entry to show. |
 | `js/host.js` | The two services that need Python (compile and measure), through `window.QVIZ_HOST` or the local server, and the availability probe. |
 | `js/timeline.js` | The circuit timeline strip: builds the wires and gates, and marks the current step. It does not import `data.js` or `controls.js` (the controls wire the click). |

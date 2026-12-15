@@ -1,0 +1,9 @@
+{
+  "entry": ["source/frontend/js/main.js"],
+  "project": ["source/frontend/js/**/*.js"],
+  "ignoreDependencies": ["three"],
+  "ignoreIssues": {
+    "source/frontend/js/settings.js": ["exports"],
+    "source/frontend/js/timeline.js": ["exports"]
+  }
+}

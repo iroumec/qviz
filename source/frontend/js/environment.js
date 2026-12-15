@@ -167,20 +167,7 @@ function createThreadedHoles(group, halfX, halfZ) {
   }
 }
 
-/** The optical breadboard, its edge trim, legs and the laboratory floor. */
-function createTable(group, halfX, halfZ) {
-  const sizeX = 2 * halfX;
-  const sizeZ = 2 * halfZ;
-  const table = new THREE.Mesh(
-    new THREE.BoxGeometry(sizeX, TABLE_HEIGHT, sizeZ),
-    new THREE.MeshStandardMaterial({
-      color: TABLE_COLOR, roughness: 0.55, metalness: 0.55,
-    })
-  );
-  table.position.set(0, TABLE_TOP - TABLE_HEIGHT / 2, 0);
-  group.add(table);
-  markPart(table, "table");
-
+function addTableTrim(group, halfX, halfZ, sizeX, sizeZ) {
   // A thin anodised rim around the top edge gives the slab a finished edge.
   const trimHeight = 0.08;
   const trimThickness = 0.09;
@@ -209,52 +196,64 @@ function createTable(group, halfX, halfZ) {
     group.add(edgeZ);
     markPart(edgeZ, "table");
   }
+}
 
-  createThreadedHoles(group, halfX, halfZ);
+function addTableLeg(group, x, z, tableBottom, geometries, materials) {
+  const { plateGeometry, bodyGeometry, sleeveGeometry, footGeometry, bodyHeight } = geometries;
+  const { legMaterial, sleeveMaterial, rubberMaterial } = materials;
+  const plate = new THREE.Mesh(plateGeometry, sleeveMaterial);
+  plate.position.set(x, tableBottom - 0.045, z);
+  group.add(plate);
+  markPart(plate, "table");
 
-  // Four vibration-isolation legs under the corners, with a floor below.
-  const tableBottom = TABLE_TOP - TABLE_HEIGHT;
+  const body = new THREE.Mesh(bodyGeometry, legMaterial);
+  body.position.set(x, FLOOR_Y + 0.12 + bodyHeight / 2, z);
+  group.add(body);
+  markPart(body, "table");
+
+  const sleeve = new THREE.Mesh(sleeveGeometry, sleeveMaterial);
+  sleeve.position.set(x, FLOOR_Y + 0.12 + 0.21, z);
+  group.add(sleeve);
+  markPart(sleeve, "table");
+
+  const foot = new THREE.Mesh(footGeometry, rubberMaterial);
+  foot.position.set(x, FLOOR_Y + 0.06, z);
+  group.add(foot);
+  markPart(foot, "table");
+}
+
+function addTableLegs(group, halfX, halfZ, tableBottom) {
+  // Four vibration-isolation legs under the corners.
   const inset = Math.min(1.5, Math.min(halfX, halfZ) * 0.12);
   const cornerX = halfX - inset;
   const cornerZ = halfZ - inset;
-  const legMaterial = new THREE.MeshStandardMaterial({
-    color: 0x191b1f, metalness: 0.55, roughness: 0.5,
-  });
-  const sleeveMaterial = new THREE.MeshStandardMaterial({
-    color: 0x34373b, metalness: 0.82, roughness: 0.32,
-  });
-  const rubberMaterial = new THREE.MeshStandardMaterial({
-    color: 0x0d0e10, metalness: 0.1, roughness: 0.9,
-  });
-  const plateGeometry = new THREE.CylinderGeometry(0.5, 0.5, 0.09, 18);
+  const materials = {
+    legMaterial: new THREE.MeshStandardMaterial({
+      color: 0x191b1f, metalness: 0.55, roughness: 0.5,
+    }),
+    sleeveMaterial: new THREE.MeshStandardMaterial({
+      color: 0x34373b, metalness: 0.82, roughness: 0.32,
+    }),
+    rubberMaterial: new THREE.MeshStandardMaterial({
+      color: 0x0d0e10, metalness: 0.1, roughness: 0.9,
+    }),
+  };
   const bodyHeight = tableBottom - 0.09 - FLOOR_Y - 0.12;
-  const bodyGeometry = new THREE.CylinderGeometry(0.28, 0.32, bodyHeight, 18);
-  const sleeveGeometry = new THREE.CylinderGeometry(0.37, 0.37, 0.42, 18);
-  const footGeometry = new THREE.CylinderGeometry(0.44, 0.48, 0.12, 18);
+  const geometries = {
+    plateGeometry: new THREE.CylinderGeometry(0.5, 0.5, 0.09, 18),
+    bodyHeight,
+    bodyGeometry: new THREE.CylinderGeometry(0.28, 0.32, bodyHeight, 18),
+    sleeveGeometry: new THREE.CylinderGeometry(0.37, 0.37, 0.42, 18),
+    footGeometry: new THREE.CylinderGeometry(0.44, 0.48, 0.12, 18),
+  };
   for (const x of [-cornerX, cornerX]) {
     for (const z of [-cornerZ, cornerZ]) {
-      const plate = new THREE.Mesh(plateGeometry, sleeveMaterial);
-      plate.position.set(x, tableBottom - 0.045, z);
-      group.add(plate);
-      markPart(plate, "table");
-
-      const body = new THREE.Mesh(bodyGeometry, legMaterial);
-      body.position.set(x, FLOOR_Y + 0.12 + bodyHeight / 2, z);
-      group.add(body);
-      markPart(body, "table");
-
-      const sleeve = new THREE.Mesh(sleeveGeometry, sleeveMaterial);
-      sleeve.position.set(x, FLOOR_Y + 0.12 + 0.21, z);
-      group.add(sleeve);
-      markPart(sleeve, "table");
-
-      const foot = new THREE.Mesh(footGeometry, rubberMaterial);
-      foot.position.set(x, FLOOR_Y + 0.06, z);
-      group.add(foot);
-      markPart(foot, "table");
+      addTableLeg(group, x, z, tableBottom, geometries, materials);
     }
   }
+}
 
+function addFloor(group, sizeX, sizeZ) {
   const floorSize = Math.max(140, Math.max(sizeX, sizeZ) + 50);
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(floorSize, floorSize),
@@ -264,6 +263,26 @@ function createTable(group, halfX, halfZ) {
   floor.position.y = FLOOR_Y;
   group.add(floor);
   markPart(floor, "floor");
+}
+
+/** The optical breadboard, its edge trim, legs and the laboratory floor. */
+function createTable(group, halfX, halfZ) {
+  const sizeX = 2 * halfX;
+  const sizeZ = 2 * halfZ;
+  const table = new THREE.Mesh(
+    new THREE.BoxGeometry(sizeX, TABLE_HEIGHT, sizeZ),
+    new THREE.MeshStandardMaterial({
+      color: TABLE_COLOR, roughness: 0.55, metalness: 0.55,
+    })
+  );
+  table.position.set(0, TABLE_TOP - TABLE_HEIGHT / 2, 0);
+  group.add(table);
+  markPart(table, "table");
+
+  addTableTrim(group, halfX, halfZ, sizeX, sizeZ);
+  createThreadedHoles(group, halfX, halfZ);
+  addTableLegs(group, halfX, halfZ, TABLE_TOP - TABLE_HEIGHT);
+  addFloor(group, sizeX, sizeZ);
 }
 
 /**
@@ -345,38 +364,40 @@ function createIonPump(halfX, halfZ, angle, materials) {
   return group;
 }
 
-/** Build the chamber cutaway: flange ring, bolts, viewport ports and supports. */
-function createChamber(halfX, halfZ) {
-  const group = new THREE.Group();
+function createChamberMaterials() {
+  return {
+    steel: new THREE.MeshStandardMaterial({
+      color: STEEL_COLOR, metalness: 0.88, roughness: 0.32,
+    }),
+    darkSteel: new THREE.MeshStandardMaterial({
+      color: POST_COLOR, metalness: 0.85, roughness: 0.36,
+    }),
+    gasket: new THREE.MeshStandardMaterial({
+      color: GASKET_COLOR, metalness: 0.8, roughness: 0.38,
+    }),
+    aperture: new THREE.MeshStandardMaterial({
+      color: 0x070809, metalness: 0.3, roughness: 0.7,
+    }),
+    former: new THREE.MeshStandardMaterial({
+      color: COIL_FORMER_COLOR, metalness: 0.55, roughness: 0.5,
+    }),
+    ceramic: new THREE.MeshStandardMaterial({
+      color: CERAMIC_COLOR, metalness: 0.08, roughness: 0.32,
+    }),
+    cable: new THREE.MeshStandardMaterial({
+      color: CABLE_COLOR, metalness: 0.15, roughness: 0.7,
+    }),
+    glass: new THREE.MeshPhysicalMaterial({
+      color: 0x6d747a, metalness: 0.12, roughness: 0.12,
+      clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 2.0,
+      emissive: 0x0c0d0f, emissiveIntensity: 0.15,
+      transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide,
+    }),
+  };
+}
 
-  const steel = new THREE.MeshStandardMaterial({
-    color: STEEL_COLOR, metalness: 0.88, roughness: 0.32,
-  });
-  const darkSteel = new THREE.MeshStandardMaterial({
-    color: POST_COLOR, metalness: 0.85, roughness: 0.36,
-  });
-  const gasket = new THREE.MeshStandardMaterial({
-    color: GASKET_COLOR, metalness: 0.8, roughness: 0.38,
-  });
-  const aperture = new THREE.MeshStandardMaterial({
-    color: 0x070809, metalness: 0.3, roughness: 0.7,
-  });
-  const former = new THREE.MeshStandardMaterial({
-    color: COIL_FORMER_COLOR, metalness: 0.55, roughness: 0.5,
-  });
-  const ceramic = new THREE.MeshStandardMaterial({
-    color: CERAMIC_COLOR, metalness: 0.08, roughness: 0.32,
-  });
-  const cable = new THREE.MeshStandardMaterial({
-    color: CABLE_COLOR, metalness: 0.15, roughness: 0.7,
-  });
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: 0x6d747a, metalness: 0.12, roughness: 0.12,
-    clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 2.0,
-    emissive: 0x0c0d0f, emissiveIntensity: 0.15,
-    transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide,
-  });
-
+function addChamberRing(group, halfX, halfZ, materials) {
+  const { steel, darkSteel, gasket } = materials;
   // The octagonal CF flange ring of the cutaway chamber, stretched along X.
   const ringGeometry = new THREE.TubeGeometry(
     new HorizontalEllipse(halfX, halfZ), 8, CHAMBER_TUBE, 6, true
@@ -405,49 +426,63 @@ function createChamber(halfX, halfZ) {
     bolt.position.set(point.x, CHAMBER_TUBE + 0.076, point.z);
     group.add(bolt);
   }
+}
 
-  // Viewport ports on the four compass sides: a neck, a dark bore, a smoked
-  // glass window, a copper seal ring and a bolted CF flange.
-  const neckGeometry = alongX(new THREE.CylinderGeometry(0.5, 0.5, 0.8, 24));
-  const boreGeometry = alongX(new THREE.CylinderGeometry(0.39, 0.39, 0.015, 24));
-  const glassGeometry = alongX(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 24));
+function createPortGeometries() {
   const flangeGeometry = new THREE.TorusGeometry(0.52, 0.07, 10, 24);
   flangeGeometry.rotateY(Math.PI / 2);
   const portGasketGeometry = new THREE.TorusGeometry(0.42, 0.024, 8, 24);
   portGasketGeometry.rotateY(Math.PI / 2);
-  const portBoltGeometry = alongX(new THREE.CylinderGeometry(0.045, 0.045, 0.09, 6));
-  for (const angle of PORT_ANGLES) {
-    const port = new THREE.Group();
-    const neck = new THREE.Mesh(neckGeometry, steel);
-    neck.position.x = 0.4;
-    port.add(neck);
-    const bore = new THREE.Mesh(boreGeometry, aperture);
-    bore.position.x = 0.8;
-    port.add(bore);
-    const windowGlass = new THREE.Mesh(glassGeometry, glass);
-    windowGlass.position.x = 0.825;
-    port.add(windowGlass);
-    const portGasket = new THREE.Mesh(portGasketGeometry, gasket);
-    portGasket.position.x = 0.8;
-    port.add(portGasket);
-    const flange = new THREE.Mesh(flangeGeometry, steel);
-    flange.position.x = 0.84;
-    port.add(flange);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const bolt = new THREE.Mesh(portBoltGeometry, darkSteel);
-      bolt.position.set(0.87, Math.cos(a) * 0.47, Math.sin(a) * 0.47);
-      port.add(bolt);
-    }
-    port.position.set(halfX * Math.cos(angle), 0, halfZ * Math.sin(angle));
-    port.rotation.y = -angle;
-    group.add(port);
+  return {
+    neckGeometry: alongX(new THREE.CylinderGeometry(0.5, 0.5, 0.8, 24)),
+    boreGeometry: alongX(new THREE.CylinderGeometry(0.39, 0.39, 0.015, 24)),
+    glassGeometry: alongX(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 24)),
+    flangeGeometry,
+    portGasketGeometry,
+    portBoltGeometry: alongX(new THREE.CylinderGeometry(0.045, 0.045, 0.09, 6)),
+  };
+}
+
+// A viewport port: a neck, a dark bore, a smoked glass window, a copper seal
+// ring and a bolted CF flange.
+function addViewportPort(group, angle, halfX, halfZ, geometries, materials) {
+  const { steel, darkSteel, gasket, aperture, glass } = materials;
+  const port = new THREE.Group();
+  const neck = new THREE.Mesh(geometries.neckGeometry, steel);
+  neck.position.x = 0.4;
+  port.add(neck);
+  const bore = new THREE.Mesh(geometries.boreGeometry, aperture);
+  bore.position.x = 0.8;
+  port.add(bore);
+  const windowGlass = new THREE.Mesh(geometries.glassGeometry, glass);
+  windowGlass.position.x = 0.825;
+  port.add(windowGlass);
+  const portGasket = new THREE.Mesh(geometries.portGasketGeometry, gasket);
+  portGasket.position.x = 0.8;
+  port.add(portGasket);
+  const flange = new THREE.Mesh(geometries.flangeGeometry, steel);
+  flange.position.x = 0.84;
+  port.add(flange);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const bolt = new THREE.Mesh(geometries.portBoltGeometry, darkSteel);
+    bolt.position.set(0.87, Math.cos(a) * 0.47, Math.sin(a) * 0.47);
+    port.add(bolt);
   }
+  port.position.set(halfX * Math.cos(angle), 0, halfZ * Math.sin(angle));
+  port.rotation.y = -angle;
+  group.add(port);
+}
 
-  group.add(createIonPump(halfX, halfZ, PUMP_ANGLE, {
-    steel, darkSteel, former, ceramic, cable,
-  }));
+function addViewportPorts(group, halfX, halfZ, materials) {
+  const geometries = createPortGeometries();
+  for (const angle of PORT_ANGLES) {
+    addViewportPort(group, angle, halfX, halfZ, geometries, materials);
+  }
+}
 
+function addChamberSupports(group, halfX, halfZ, materials) {
+  const { steel, darkSteel } = materials;
   // Four support posts from the optical table to the ring, under the ports.
   const supportHeight = -CHAMBER_TUBE - TABLE_TOP;
   const supportGeometry = new THREE.CylinderGeometry(0.13, 0.13, supportHeight, 14);
@@ -473,38 +508,28 @@ function createChamber(halfX, halfZ) {
       group.add(bolt);
     }
   }
+}
 
+/** Build the chamber cutaway: flange ring, bolts, viewport ports and supports. */
+function createChamber(halfX, halfZ) {
+  const group = new THREE.Group();
+  const materials = createChamberMaterials();
+  addChamberRing(group, halfX, halfZ, materials);
+  addViewportPorts(group, halfX, halfZ, materials);
+  group.add(createIonPump(halfX, halfZ, PUMP_ANGLE, materials));
+  addChamberSupports(group, halfX, halfZ, materials);
   return group;
 }
 
-/** Build the chamber environment for a chain of `n` ions. */
-export function createEnvironment(n) {
-  const group = new THREE.Group();
-  const half = ((n - 1) * SPACING) / 2;
-  const chamberX = chamberHalfX(n);
-  const chamberZ = CHAMBER_HALF_Z;
-  const coilX = Math.max(6.8, half + 5.0);
-  const coilZ = 6.8;
-  const tableHalfX = Math.max(coilX, chamberX) + 4;
-  const tableHalfZ = Math.max(coilZ, chamberZ) + 4;
-
-  createTable(group, tableHalfX, tableHalfZ);
-
-  const chamber = createChamber(chamberX, chamberZ);
-  markPart(chamber, "viewport");
-  group.add(chamber);
-
+function addFieldCoils(group, coilX, coilZ) {
   // The two copper field coils: a tight winding pack on a dark former, with
-  // bobbin flanges on both faces and a steel bracket to the post. The windings
-  // stretch along X with the chain while the Z half-width stays fixed.
+  // bobbin flanges on both faces. The windings stretch along X with the chain
+  // while the Z half-width stays fixed.
   const copper = new THREE.MeshStandardMaterial({
     color: COPPER_COLOR, metalness: 0.85, roughness: 0.32,
   });
   const former = new THREE.MeshStandardMaterial({
     color: COIL_FORMER_COLOR, metalness: 0.58, roughness: 0.48,
-  });
-  const steel = new THREE.MeshStandardMaterial({
-    color: STEEL_COLOR, metalness: 0.9, roughness: 0.3,
   });
   const turnGeometry = new THREE.TubeGeometry(
     new HorizontalEllipse(coilX, coilZ), 80, COIL_TUBE, 8, true
@@ -537,61 +562,99 @@ export function createEnvironment(n) {
     markPart(coil, "coil");
     group.add(coil);
   }
+  return packHeight;
+}
 
+function addCoilBracket(group, y, bracketFrame, boltFrame, geometries, materials) {
+  const bracket = new THREE.Mesh(geometries.bracketGeometry, materials.postMaterial);
+  bracket.position.set(bracketFrame.x, y, bracketFrame.z);
+  bracket.rotation.y = -bracketFrame.normalAngle;
+  group.add(bracket);
+  markPart(bracket, "post");
+
+  for (const side of [-1, 1]) {
+    const bolt = new THREE.Mesh(geometries.bracketBoltGeometry, materials.steel);
+    const tangent = 0.055 * side;
+    bolt.position.set(
+      boltFrame.x - tangent * Math.sin(bracketFrame.normalAngle),
+      y + 0.085,
+      boltFrame.z + tangent * Math.cos(bracketFrame.normalAngle)
+    );
+    group.add(bolt);
+    markPart(bolt, "post");
+  }
+}
+
+function addCoilPost(group, angle, coilX, coilZ, postTop, geometries, materials) {
+  const postFrame = ellipseFrame(coilX, coilZ, angle, 0.34);
+  const { x, z } = postFrame;
+  const post = new THREE.Mesh(geometries.postGeometry, materials.postMaterial);
+  post.position.set(x, (TABLE_TOP + postTop) / 2, z);
+  group.add(post);
+  markPart(post, "post");
+
+  const foot = new THREE.Mesh(geometries.postFootGeometry, materials.postMaterial);
+  foot.position.set(x, TABLE_TOP + 0.035, z);
+  group.add(foot);
+  markPart(foot, "post");
+
+  const cap = new THREE.Mesh(geometries.postCapGeometry, materials.steel);
+  cap.position.set(x, postTop + 0.04, z);
+  group.add(cap);
+  markPart(cap, "post");
+
+  const bracketFrame = ellipseFrame(coilX, coilZ, angle, 0.16);
+  const boltFrame = ellipseFrame(coilX, coilZ, angle, 0.23);
+  for (const y of [COIL_TOP_Y, COIL_BOTTOM_Y]) {
+    addCoilBracket(group, y, bracketFrame, boltFrame, geometries, materials);
+  }
+}
+
+function addCoilPosts(group, coilX, coilZ, packHeight, steel) {
   // Steel posts outside the chamber, from the table up past the top coil, with
   // brackets and bolt heads to both coils.
   const postTop = COIL_TOP_Y + packHeight / 2 + 0.35;
-  const postBottom = TABLE_TOP;
-  const postHeight = postTop - postBottom;
-  const postGeometry = new THREE.CylinderGeometry(POST_RADIUS, POST_RADIUS, postHeight, 12);
-  const postMaterial = new THREE.MeshStandardMaterial({
-    color: POST_COLOR, metalness: 0.9, roughness: 0.3,
-  });
-  const postFootGeometry = new THREE.CylinderGeometry(0.28, 0.34, 0.07, 16);
-  const postCapGeometry = new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12);
-  const bracketGeometry = new THREE.BoxGeometry(0.42, 0.14, 0.16);
-  const bracketBoltGeometry = new THREE.CylinderGeometry(0.045, 0.045, 0.06, 6);
+  const postHeight = postTop - TABLE_TOP;
+  const geometries = {
+    postGeometry: new THREE.CylinderGeometry(POST_RADIUS, POST_RADIUS, postHeight, 12),
+    postFootGeometry: new THREE.CylinderGeometry(0.28, 0.34, 0.07, 16),
+    postCapGeometry: new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12),
+    bracketGeometry: new THREE.BoxGeometry(0.42, 0.14, 0.16),
+    bracketBoltGeometry: new THREE.CylinderGeometry(0.045, 0.045, 0.06, 6),
+  };
+  const materials = {
+    steel,
+    postMaterial: new THREE.MeshStandardMaterial({
+      color: POST_COLOR, metalness: 0.9, roughness: 0.3,
+    }),
+  };
   for (const angle of COIL_POST_ANGLES) {
-    const postFrame = ellipseFrame(coilX, coilZ, angle, 0.34);
-    const x = postFrame.x;
-    const z = postFrame.z;
-    const post = new THREE.Mesh(postGeometry, postMaterial);
-    post.position.set(x, (postBottom + postTop) / 2, z);
-    group.add(post);
-    markPart(post, "post");
-
-    const foot = new THREE.Mesh(postFootGeometry, postMaterial);
-    foot.position.set(x, TABLE_TOP + 0.035, z);
-    group.add(foot);
-    markPart(foot, "post");
-
-    const cap = new THREE.Mesh(postCapGeometry, steel);
-    cap.position.set(x, postTop + 0.04, z);
-    group.add(cap);
-    markPart(cap, "post");
-
-    const bracketFrame = ellipseFrame(coilX, coilZ, angle, 0.16);
-    const boltFrame = ellipseFrame(coilX, coilZ, angle, 0.23);
-    for (const y of [COIL_TOP_Y, COIL_BOTTOM_Y]) {
-      const bracket = new THREE.Mesh(bracketGeometry, postMaterial);
-      bracket.position.set(bracketFrame.x, y, bracketFrame.z);
-      bracket.rotation.y = -bracketFrame.normalAngle;
-      group.add(bracket);
-      markPart(bracket, "post");
-
-      for (const side of [-1, 1]) {
-        const bolt = new THREE.Mesh(bracketBoltGeometry, steel);
-        const tangent = 0.055 * side;
-        bolt.position.set(
-          boltFrame.x - tangent * Math.sin(bracketFrame.normalAngle),
-          y + 0.085,
-          boltFrame.z + tangent * Math.cos(bracketFrame.normalAngle)
-        );
-        group.add(bolt);
-        markPart(bolt, "post");
-      }
-    }
+    addCoilPost(group, angle, coilX, coilZ, postTop, geometries, materials);
   }
+}
+
+/** Build the chamber environment for a chain of `n` ions. */
+export function createEnvironment(n) {
+  const group = new THREE.Group();
+  const half = ((n - 1) * SPACING) / 2;
+  const chamberX = chamberHalfX(n);
+  const chamberZ = CHAMBER_HALF_Z;
+  const coilX = Math.max(6.8, half + 5.0);
+  const coilZ = 6.8;
+  const tableHalfX = Math.max(coilX, chamberX) + 4;
+  const tableHalfZ = Math.max(coilZ, chamberZ) + 4;
+
+  createTable(group, tableHalfX, tableHalfZ);
+
+  const chamber = createChamber(chamberX, chamberZ);
+  markPart(chamber, "viewport");
+  group.add(chamber);
+
+  const steel = new THREE.MeshStandardMaterial({
+    color: STEEL_COLOR, metalness: 0.9, roughness: 0.3,
+  });
+  const packHeight = addFieldCoils(group, coilX, coilZ);
+  addCoilPosts(group, coilX, coilZ, packHeight, steel);
 
   return group;
 }

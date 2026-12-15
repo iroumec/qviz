@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -11,7 +12,7 @@ import pytest
 
 from backend import compile, export
 from backend.core import config
-from backend.core.errors import UnsupportedProviderError, QVizError
+from backend.core.errors import QVizError, UnsupportedProviderError
 from tests.circuits import ALL_CIRCUITS, bell
 
 _SCHEMA_PATH = (
@@ -33,6 +34,13 @@ def _assert_lengths(data: dict) -> None:
         assert len(step["virtual_z"]) == num_qubits
         assert len(step["inactivity"]) == num_qubits
         assert len(step["fidelities"]) == num_qubits
+        if step["operation"] in ("ms", "zz"):
+            assert len(step["trajectory"]) == len(step["targets"])
+            for samples in step["trajectory"]:
+                assert len(samples) >= 2
+                assert all(len(point) == 3 for point in samples)
+        else:
+            assert "trajectory" not in step
 
 
 def _assert_no_null(value) -> None:
@@ -70,7 +78,7 @@ def test_export_roundtrip(basic_backend):
 
 def test_export_has_no_negative_zero(basic_backend):
     data = compile(basic_backend, bell())
-    assert "-0.0" not in export(data)
+    assert not re.search(r"-0\.0(?!\d)", export(data))
 
 
 def test_export_inlines_simple_arrays(basic_backend):
@@ -97,6 +105,43 @@ def test_entangler_forced_zz(basic_backend):
     operations = {step["operation"] for step in data["steps"]}
     assert "zz" in operations
     assert "ms" not in operations
+    for step in data["steps"]:
+        if step["operation"] == "zz":
+            assert len(step["trajectory"]) == 2
+            for samples in step["trajectory"]:
+                assert len(samples) == config.TRAJECTORY_SAMPLES
+
+def test_bell_trajectory_ends_at_the_post_step_state(basic_backend):
+    data = compile(basic_backend, bell())
+    previous = None
+    for step in data["steps"]:
+        if step["operation"] in ("ms", "zz"):
+            for target, samples in zip(
+                step["targets"], step["trajectory"], strict=True
+            ):
+                assert samples[-1] == step["states"][target]
+                if previous is not None:
+                    assert samples[0] == previous["states"][target]
+        previous = step
+
+def test_schema_rejects_trajectory_on_one_qubit_and_virtual_z(basic_backend):
+    data = compile(basic_backend, bell())
+    for step in data["steps"]:
+        if step["operation"] in ("ms", "zz"):
+            continue
+        mutated = json.loads(json.dumps(data))
+        target = next(
+            item for item in mutated["steps"] if item["step"] == step["step"]
+        )
+        target["trajectory"] = [[[0.0, 0.0, 1.0], [0.0, 0.0, -1.0]]]
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(mutated, _SCHEMA)
+
+def test_schema_accepts_legacy_json_without_trajectory(basic_backend):
+    data = compile(basic_backend, bell())
+    for step in data["steps"]:
+        step.pop("trajectory", None)
+    jsonschema.validate(data, _SCHEMA)
 
 
 def test_entangler_forced_ms(basic_backend):

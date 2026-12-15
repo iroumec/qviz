@@ -1,8 +1,9 @@
 """Generate the JSON files that the viewer loads, and a manifest.
 
 The manifest (``out/manifest.json``) lists every file with a readable label, so
-that the viewer can offer a selector. The 16-qubit circuits are used to test the
-performance of the renderer.
+that the viewer can offer a selector. The wide performance circuits are not
+part of the default catalog; they live as OpenQASM files in
+``resources/examples/qasm/`` to be loaded by hand.
 
 Run with: python resources/scripts/generate_outputs.py
 """

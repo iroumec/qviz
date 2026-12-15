@@ -77,6 +77,7 @@ def measure(
                 inactivity=tuple(inactivity),
                 vibration=vibration,
                 cumulative_cost=cumulative_cost,
+                trajectory=step.trajectory,
             )
         )
 

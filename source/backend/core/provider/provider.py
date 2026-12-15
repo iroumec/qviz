@@ -24,7 +24,6 @@ from typing import Any
 from backend.core.model import BackendInfo, Entangler, Provider
 from backend.core.provider import profiles
 
-
 # Native two-qubit gate by IonQ machine family. It mirrors ``native_2q_gate`` of
 # qiskit-ionq, which older versions (the one Qollab ships) do not have.
 _NATIVE_2Q_BY_FAMILY: dict[str, Entangler] = {"aria": "ms", "forte": "zz"}

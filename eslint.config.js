@@ -15,6 +15,10 @@ export default [
       "no-empty": ["error", { allowEmptyCatch: true }],
       "eqeqeq": "error",
       "no-var": "error",
+      complexity: ["error", 10],
+      "max-depth": ["error", 4],
+      "max-statements": ["error", 40],
+      "max-lines-per-function": ["error", 80],
     },
   },
 ];

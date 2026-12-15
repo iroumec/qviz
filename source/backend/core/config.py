@@ -36,6 +36,14 @@ VIBRATION_THRESHOLD: float = 0.01
 JSON_DECIMALS: int = 6
 """Number of decimals used when serializing floating point values."""
 
+TRAJECTORY_SAMPLES: int = 25
+"""Samples of the exact intermediate Bloch trajectory of an ms/zz gate.
+
+The points are uniformly spaced in the pulse angle, from the state before the
+gate to the state after it. They let the viewer animate the real continuous
+evolution instead of interpolating between the two end states.
+"""
+
 MAX_SAMPLE_SHOTS: int = 100_000
 """Largest number of shots that ``sampler.sample`` accepts in one call."""
 

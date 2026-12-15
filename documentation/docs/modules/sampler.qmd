@@ -86,7 +86,7 @@ page calls with `callPromising`. They return **text**, because Pyodide turns a
 
 | Function | Meaning |
 | --- | --- |
-| `run(backend, circuit="bell", shots=1024, entangler="auto")` | Compiles an example circuit (`bell`, `ghz3`, `ghz16` or `layered16`) and returns the JSON text. |
+| `run(backend, circuit="bell", shots=1024, entangler="auto")` | Compiles any example circuit of the catalog (`CIRCUITS` in `qollab_api.py`) and returns the JSON text. |
 | `sample_step(visualization, step, shots=1024)` | Measures a step of that text. The reply is a JSON list of `[bitstring, count]` pairs, from the most to the least frequent. |
 
 The reply is a list of pairs and not an object on purpose. JavaScript sorts the

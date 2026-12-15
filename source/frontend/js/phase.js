@@ -1,11 +1,14 @@
 // The phase and axis cues of single-qubit gates and VirtualZ rotations.
 //
 // A native GPI(phase) or GPI2(phase) rotates the qubit about the equatorial
-// axis at angle `phase`; the viewer draws that axis through the Bloch sphere
-// while the gate runs. VirtualZ changes the reference phase without a laser,
-// so it is shown as a rotating marker around the vertical axis on the target
-// ion. The cues are schematic: they expose the phase that the JSON already
-// carries in `phases` and `virtual_z`.
+// axis at angle `phase`; the viewer draws that logical axis through the Bloch
+// sphere while the gate runs, because the JSON `states` live in that same
+// logical frame. The physical laser phase shown in the step panel is
+// `phi_physical = phi_logical - virtual_z[q]`. VirtualZ changes the reference
+// phase without a laser (software frame change), so it is shown as a rotating
+// marker around the vertical axis on the target ion. The cues are schematic:
+// they expose the phase that the JSON already carries in `phases` and
+// `virtual_z`.
 
 import * as THREE from "three";
 import { state } from "./state.js";
@@ -104,11 +107,44 @@ export function createPhaseCues(n) {
   return group;
 }
 
-/** Convert a Bloch equatorial angle to the scene plane (x, z, -y). */
-function axisAngle(phase) {
+function cueAlpha(time, start, end, edgeIn, edgeOut) {
+  if (!(end > start) || time < start || time > end) return 0;
+  const p = (time - start) / (end - start);
+  return Math.min(1, p / edgeIn, (1 - p) / edgeOut) * PHASE_CUE_OPACITY;
+}
+
+function updateAxisCue(cue, qubit, time) {
+  const alpha = cueAlpha(
+    time, qubit.phaseStart || 0, qubit.phaseEnd || 0, 0.12, 0.12
+  );
+  cue.axis.material.opacity = alpha;
   // A rotation of the cue around +Y moves its +X tip to (cos phi, 0, -sin phi),
   // which is the scene image of the Bloch axis (cos phi, sin phi, 0).
-  return phase;
+  cue.axis.rotation.y = qubit.phase || 0;
+  cue.axis.children[0].material.opacity = alpha;
+  cue.focus.material.opacity = (qubit.focusActive ? alpha : 0) * 0.9;
+}
+
+function updateVirtualZCue(cue, qubit, time) {
+  const start = qubit.virtualZStart || 0;
+  const end = qubit.virtualZEnd || 0;
+  const alpha = cueAlpha(time, start, end, 0.15, 0.2);
+  if (end > start && time >= start && time <= end) {
+    const p = (time - start) / (end - start);
+    const from = qubit.virtualZFrom ?? 0;
+    const to = qubit.virtualZTo ?? from;
+    const eased = p * p * (3 - 2 * p);
+    const phaseValue = from + (to - from) * eased;
+    cue.virtualRing.rotation.y = 0;
+    cue.virtualMarker.position.set(
+      VIRTUAL_Z_RADIUS * Math.cos(phaseValue), 0,
+      -VIRTUAL_Z_RADIUS * Math.sin(phaseValue)
+    );
+  }
+  cue.virtualRing.material.opacity = alpha;
+  cue.virtualMarker.material.opacity = alpha;
+  cue.virtualRing.visible = alpha > 0.001;
+  cue.virtualMarker.visible = alpha > 0.001;
 }
 
 /** Advance the phase, focus and VirtualZ cues. Called from the render loop. */
@@ -119,39 +155,9 @@ export function updatePhaseCues(time) {
     const cue = cues[i];
     const qubit = state.qubits[i];
     if (!qubit) continue;
-    const x = qubit.x;
-    cue.holder.position.set(x, 0, 0);
-
-    const phaseStart = qubit.phaseStart || 0;
-    const phaseEnd = qubit.phaseEnd || 0;
-    let alpha = 0;
-    if (phaseEnd > phaseStart && time >= phaseStart && time <= phaseEnd) {
-      const p = (time - phaseStart) / (phaseEnd - phaseStart);
-      alpha = Math.min(1, p / 0.12, (1 - p) / 0.12) * PHASE_CUE_OPACITY;
-    }
-    cue.axis.material.opacity = alpha;
-    cue.axis.rotation.y = axisAngle(qubit.phase || 0);
-    cue.axis.children[0].material.opacity = alpha;
-    cue.focus.material.opacity = (qubit.focusActive ? alpha : 0) * 0.9;
-
-    const vzStart = qubit.virtualZStart || 0;
-    const vzEnd = qubit.virtualZEnd || 0;
-    let vzAlpha = 0;
-    if (vzEnd > vzStart && time >= vzStart && time <= vzEnd) {
-      const p = (time - vzStart) / (vzEnd - vzStart);
-      vzAlpha = Math.min(1, p / 0.15, (1 - p) / 0.2) * PHASE_CUE_OPACITY;
-      const from = qubit.virtualZFrom ?? 0;
-      const to = qubit.virtualZTo ?? from;
-      const eased = p * p * (3 - 2 * p);
-      const phaseValue = from + (to - from) * eased;
-      cue.virtualRing.rotation.y = 0;
-      cue.virtualMarker.position.set(VIRTUAL_Z_RADIUS * Math.cos(phaseValue), 0,
-        -VIRTUAL_Z_RADIUS * Math.sin(phaseValue));
-    }
-    cue.virtualRing.material.opacity = vzAlpha;
-    cue.virtualMarker.material.opacity = vzAlpha;
-    cue.virtualRing.visible = vzAlpha > 0.001;
-    cue.virtualMarker.visible = vzAlpha > 0.001;
+    cue.holder.position.set(qubit.x, 0, 0);
+    updateAxisCue(cue, qubit, time);
+    updateVirtualZCue(cue, qubit, time);
   }
 }
 

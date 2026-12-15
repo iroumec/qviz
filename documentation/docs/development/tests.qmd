@@ -9,7 +9,7 @@ make test
 One file exists for each module. The name of a file is `test_<module>.py`.
 
 `make coverage` runs the suite with `pytest-cov` and fails if the backend drops
-under 90 %. The last full run was at 96 % of `source/backend`.
+under 90 %. The last full run was at 95.78 % of `source/backend`.
 
 ## The shared circuits {.unnumbered}
 
@@ -61,7 +61,8 @@ image has it).
 | `test_normalize.py` | The ZZ and MS angle normalization is equivalent to the original gate, and the angles stay in range. |
 | `test_formatter.py` | Which fields are present for each operation, the rounding and the negative zero. |
 | `test_exporter.py` | The JSON text, the file output and the rejection of `NaN` and infinities. |
-| `test_examples.py` | The QFT matrix, its inverse, the sum computed by the adder, and the schema of a compiled adder. |
+| `test_examples.py` | The QFT matrix, its inverse, the classic algorithms, the sum computed by the adder, and the JSON schema of every compiled example. |
+| `test_tours.py` | The performance circuits leave the default catalog and remain as loadable OpenQASM files, and every preloaded circuit has a resolved guided tour with ordered milestones (run with Node). |
 | `test_performance.py` | The GHZ and layered circuits: the state, the reproducibility with a seed, the argument errors, and the 16-qubit files compiled against the schema. |
 | `test_package_qollab.py` | The Qollab folder fits in the file limit and has the files of a JS project, without `main.py`; the viewer package is the real viewer (markup, style, script and embedded shaders); every service of the prelude is read by the viewer; and the generated `main.js` is valid JavaScript. It also runs the pure viewer helpers, the host bridge and the availability probe with Node. |
 | `test_memory.py` | `documentation/internal/memory.md` keeps the sections that a new session needs and stays short, and `CLAUDE.md` and `AGENTS.md` point to it. |
@@ -107,7 +108,7 @@ Three jobs are defined.
 
 | Job | What it does |
 | --- | --- |
-| Lint | Runs `flake8` and `pydocstyle` (as `make lint`), ESLint on the viewer, and builds the Qollab package. |
+| Lint | Runs Ruff, Import Linter, Vulture, Radon, ESLint, dependency-cruiser, Knip and jscpd (as `make lint`), `pnpm audit --audit-level=high`, and builds the Qollab package. |
 | Tests | Runs `pytest`, exactly as `make test` does, on Python 3.12, 3.13 and 3.14. |
 | Documentation | Renders the Quarto book to HTML, so a broken chapter or a missing file fails the build. |
 

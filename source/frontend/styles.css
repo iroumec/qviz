@@ -15,7 +15,9 @@
   .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation: none !important; transition: none !important; }
   /* A stronger interface: clearer text and borders. */
   .hc-ui { --muted: #d8d5ce; --border: #6f6d68; --text: #ffffff; }
-  .view-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; }
+  .guide-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; }
+  .guide-toggle[aria-expanded="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+  .view-toggle { display: inline-flex; align-items: center; gap: 7px; }
   .lang-toggle { font-size: 12px; padding: 5px 10px; }
   .view-toggle[aria-expanded="true"] { border-color: var(--accent); }
   .controls { position: relative; }
@@ -156,6 +158,47 @@
   .readout .bar > span { display: block; height: 100%; background: var(--accent); width: 0; }
   .readout .p1 { width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
   .panel { border-bottom: 1px solid var(--border); }
+  .panel[hidden] { display: none; }
+  .tour-card {
+    position: absolute; top: 12px; left: 12px; z-index: 2;
+    width: min(330px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto;
+    padding: 11px 14px 12px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5);
+    font-size: 12px;
+  }
+  .tour-card[hidden] { display: none; }
+  .tour-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+  .tour-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .tour-card .tour-close {
+    padding: 0 6px; background: transparent; border: none; color: var(--muted);
+    font-size: 17px; line-height: 1.2; cursor: pointer;
+  }
+  .tour-card .tour-close:hover, .tour-card .tour-close:focus-visible { color: var(--text); border-color: transparent; }
+  .tour-block { margin-bottom: 10px; }
+  .tour-label {
+    display: block; color: var(--muted); font-size: 10px; font-weight: 600;
+    letter-spacing: .1em; text-transform: uppercase; margin-bottom: 3px;
+  }
+  .tour-block p, .tour-prediction p { margin: 0; font-size: 12px; line-height: 1.45; }
+  .tour-why-list { margin: 6px 0 0; padding-left: 16px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+  .tour-why-list li { margin-bottom: 4px; }
+  .tour-why-list b { color: var(--text); font-weight: 600; }
+  .tour-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+  .tour-step {
+    width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 6px 8px;
+    text-align: left; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .tour-step:hover { border-color: var(--accent); }
+  .tour-step.active { border-color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+  .tour-step.done { opacity: .75; }
+  .tour-step-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; }
+  .tour-step-num { color: var(--muted); font-size: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tour-step-body { color: var(--muted); font-size: 11px; line-height: 1.4; }
+  .tour-prediction { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .tour-prediction[hidden] { display: none; }
+  .tour-measure { margin-top: 8px; width: 100%; padding: 6px 10px; font-size: 12px; border-color: var(--accent); color: var(--accent); }
+  .tour-measure:hover { background: var(--accent); color: var(--bg); }
   .panel-head {
     display: flex; justify-content: space-between; align-items: center; width: 100%;
     background: transparent; border: none; color: var(--text); cursor: pointer;
@@ -192,7 +235,7 @@
   /* On a narrow stage the card takes the whole width, so it covers as little of
      the scene as possible. */
   @media (max-width: 860px) {
-    .part-card { left: 8px; right: 8px; width: auto; }
+    .part-card, .tour-card { left: 8px; right: 8px; width: auto; }
   }
   #stage canvas { cursor: default; touch-action: none; }
   aside { background: var(--panel); padding: 14px; overflow: auto; }
@@ -339,6 +382,7 @@
 :root.theme-light .view-panel,
 :root.theme-light .measure-panel,
 :root.theme-light .part-card,
+:root.theme-light .tour-card,
 :root.theme-light .error-card { box-shadow: 0 10px 34px rgba(0, 0, 0, 0.12); }
 :root.theme-light .tl-gate.op-1q { background: #dedcd6; color: #17181a; }
 :root.theme-light .tl-gate.op-2q { background: #1e1f21; color: #f3f2ef; }

@@ -14,9 +14,9 @@ from backend.core.sampler.sampler import sample
 __version__ = "0.1.0"
 
 __all__ = [
+    "__version__",
     "compile",
     "export",
     "load_circuit",
     "sample",
-    "__version__",
 ]

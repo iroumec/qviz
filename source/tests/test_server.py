@@ -77,7 +77,7 @@ def test_a_bad_parameter_is_a_400(base):
 
 
 def test_a_huge_file_is_rejected(base):
-    status, data = _post(base + "/api/compile", " " * 500_000)
+    status, _data = _post(base + "/api/compile", " " * 500_000)
     assert status == 413
 
 
@@ -95,7 +95,7 @@ def test_a_bad_content_length_is_a_400(base, length):
 
 
 def test_other_services_do_not_exist(base):
-    status, data = _post(base + "/api/other", _BELL)
+    status, _data = _post(base + "/api/other", _BELL)
     assert status == 404
 
 

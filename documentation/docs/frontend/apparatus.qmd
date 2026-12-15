@@ -43,8 +43,9 @@ are animations or overlays rather than physical objects:
 
 | Effect | What it shows |
 | --- | --- |
-| Vertical laser beams (`laser.vert` / `laser.frag`) | Volumetric beams from the addressing heads to the target ions; dark at rest, fired only for the gate of the current step. Their visual length follows the didactic physical duration of the gate (`GATE_DURATION_US`) and the playback speed. |
-| Phase axis, focus spot and VirtualZ ring | While GPI/GPI2 runs, a thin bar marks the equatorial rotation axis at the phase in `phases`; a focus spot sits at the ion. A VirtualZ shows a faint ring in the equator with a marker turning from the previous `virtual_z` to the new one. |
+| Vertical laser beams (`laser.vert` / `laser.frag`) | Volumetric beams from the addressing heads to the target ions; dark at rest, fired only for the gate of the current step. Each gate has a schematic waveform (`LASER_GATE_STYLES`): a focused carrier with a fine Rabi ripple for GPI/GPI2, a wide beating bichromatic wave for MS and an amplitude-modulated crossed beat for ZZ. Their visual length follows the didactic proportions (`GATE_DURATION_US`) and the playback speed, while the panel reports the estimate of the active timing profile (`TIMING_PROFILES`). |
+| Phase axis, focus spot and VirtualZ ring | While GPI/GPI2 runs, a thin bar marks the equatorial rotation axis at the logical phase in `phases`; a focus spot sits at the ion. The step panel also shows the physical laser phase $\varphi_{\text{física}} = \varphi_{\text{lógica}} - \text{virtual\_z}[q]$. A VirtualZ shows a faint ring in the equator with a marker turning from the previous `virtual_z` to the new one, and fires no beam because it is a software frame change. |
+| Exact MS/ZZ trajectory | For an `ms`/`zz` step with `trajectory`, the two target vectors follow the exact intermediate reduced states sampled during the pulse instead of an interpolation between the before and after states; the panel notes the sample count and that `states` is only the post-step state. Without `trajectory` (legacy JSON), the viewer falls back to interpolation. |
 | Preparation flash | The intro pulse of the global beam and the single glow of every ion when a circuit loads, a visual cue for initialisation to $\lvert 0\rangle$. |
 | Measurement fluorescence | The warm white readout beam, the shutter and AOM indicator following it, the faint collection cone, the proportional glow and photon stream from the ions toward the objective, and the $\lvert 0\rangle$ / $\lvert 1\rangle$ badges resolved with a didactic photon threshold. |
 | Histogram, threshold and confidence | The measurement panel lists the sampled bitstring histogram, the mean detected photons per ion against the threshold, and the confidence derived from the distance to it. |
@@ -144,17 +145,44 @@ laser and modulator rack away from the chamber.
 IonQ systems use pulsed two-photon Raman transitions with 355 nm light. In the
 Forte 30-qubit system, four acousto-optic deflectors steer two counter-propagating
 beam pairs along the trap axis with a waist of about 1.5 µm, and the beams
-propagate along the quantisation axis. Individual addressing is therefore a
-matter of shared optics and modulators outside the chamber, not a dedicated
-vertical laser per ion.
+propagate along the quantisation axis. Aria uses fixed multi-channel acousto-
+optic modulators to address its ions; Forte uses acousto-optic deflectors to
+steer its beams. Individual addressing is therefore a matter of shared optics
+and modulators outside the chamber, not a dedicated vertical laser per ion.
+The current IonQ machines (Aria, Harmony and Forte) encode their qubits in the
+hyperfine states of $^{171}\mathrm{Yb}^+$; barium is a future platform and is
+not drawn with a separate tint.
+
+Quantinuum's H2 also uses $^{171}\mathrm{Yb}^+$ hyperfine qubits and Raman
+light, with a quantum-charge-coupled-device (QCCD) architecture: ions are
+shuttled between gate zones where focused Raman beams drive `R_xy`/`U1q`
+single-qubit gates, virtual `R_z` rotations, `ZZ`/`R_zz` entanglers and `SU(4)`
+two-qubit gates. AQT and Innsbruck-type $^{40}\mathrm{Ca}^+$ traps take a
+different route: the qubit is an optical transition between $4S_{1/2}$ and
+$3D_{5/2}$ driven directly by a single 729 nm beam rather than by a Raman pair.
+Their native gate sets include `RZ`, `R` and `RXX`, and cooling or repumping
+uses additional lines such as 397, 866 and 854 nm.
+
+The physical laser light does not change colour from gate to gate. A
+single-qubit rotation is a resonant carrier drive (GPI and GPI2 differ in
+rotation angle, pulse area, amplitude and duration). An MS or ZZ entangler is a
+bichromatic beatnote tuned near the red and blue motional sidebands, and a
+virtual Z rotation is a software phase that advances the phase of later pulses
+without firing a laser at all. The viewer turns those mechanisms into schematic
+beam waveforms rather than wavelength changes: GPI/GPI2 form a focused carrier
+with a fine Rabi ripple (GPI is wider, brighter and twice as long), MS forms a
+wide beam whose envelope beats along the optical axis, ZZ forms an
+amplitude-modulated phase-insensitive pulse with a slower crossed beat, and
+VirtualZ fires no beam.
 
 The viewer keeps one vertical head per ion because the animation needs to show
 which ion a gate targets, and adds a global beam along the chain that is launched
 by a fibre collimator and retro-reflected by a kinematic mirror. The inspector
 cards for the addressing rail and heads state this simplification explicitly.
 The colour of the beams is a visual code, not a wavelength map: single-qubit
-gates use a faint species tint and MS/ZZ use muted sand, while the real
-wavelengths depend on the ion species and the driven transition.
+gates use a faint ytterbium violet tint for Aria, Harmony and Forte, an unknown
+backend stays neutral, and MS/ZZ use muted sand. The real wavelengths depend on
+the ion species and the driven transition.
 
 ## Readout {#sec-readout}
 
@@ -190,12 +218,19 @@ The JSON contract does not carry durations, purity or crosstalk, so the viewer
 derives these cues from fields it already has. They are didactic and marked as
 such in the panels and cards:
 
-- **Durations.** `GATE_DURATION_US` gives order-of-magnitude durations: GPI2
-  20 µs, GPI 40 µs, MS/ZZ 60 µs for a quarter-turn angle (scaled by `angle`,
-  with a minimum of a quarter turn), and VirtualZ 0 µs. The step panel shows the
-  physical duration and the accumulated circuit time; the pulse animation and
-  the time bar follow the same proportions scaled by the **Time** selector
-  (`TIME_SCALES`), which changes only playback speed.
+- **Durations and timing profiles.** `TIMING_PROFILES` in `config.js` maps a
+  backend to an **estimated** gate-timing profile (`didactic`, `ionq` or
+  `quantinuum`) with published/example ranges, not a machine calibration.
+  IonQ Aria/Harmony/Forte use roughly 135 µs for a single-qubit gate and 600 µs
+  for a two-qubit gate; Quantinuum examples are in the 1–10 µs single-qubit and
+  100–200 µs two-qubit ranges, and its official documentation does not publish
+  exact gate times. The `didactic` fallback (`GATE_DURATION_US`: GPI2 20 µs,
+  GPI 40 µs, MS/ZZ 60 µs for a quarter-turn angle scaled by `angle` with a
+  minimum of a quarter turn, VirtualZ 0 µs) also preserves the relative gate
+  proportions. The step panel labels the profile, its estimated status, ranges
+  and source, and shows the estimated duration and accumulated circuit time;
+  the pulse animation and time bar keep the didactic proportions scaled by the
+  **Time** selector (`TIME_SCALES`), which changes only playback speed.
 - **Purity.** For each qubit the reduced Bloch vector has length `r`; the panel
   shows the purity `(1 + r²) / 2`, and the shader fades the vector, tip and angle
   sweeps as `r` shrinks.
@@ -207,9 +242,20 @@ such in the panels and cards:
   distance to the addressed ion (`CROSSTALK_RANGE = 1.7`,
   `CROSSTALK_STRENGTH = 0.32`); it appears as a faint warm shell and in the step
   table, never as a change of the state vector.
-- **Phase and VirtualZ.** GPI and GPI2 expose the phase already present in
-  `phases` as an equatorial axis through the sphere and a focus spot. VirtualZ
-  turns a faint ring marker from the previous `virtual_z` value to the new one.
+- **Phase and VirtualZ.** GPI and GPI2 expose the logical phase in `phases` as
+  an equatorial axis through the sphere and a focus spot; the sphere frame is
+  the logical one because `states` live in that frame. The step panel shows both
+  the logical phase and the physical laser phase
+  $\varphi_{\text{física}} = \varphi_{\text{lógica}} - \text{virtual\_z}[q]$ per target, and explains that VirtualZ
+  fires no beam because it is a software phase shift. VirtualZ turns a faint
+  ring marker from the previous `virtual_z` value to the new one.
+- **Exact two-qubit trajectory.** An `ms`/`zz` step can carry the optional
+  `trajectory` field: one sequence of uniformly sampled reduced Bloch vectors
+  per target during the pulse. The viewer interpolates linearly between those
+  samples while the pulse runs, so the spheres show the exact intermediate
+  states and not only the post-step `states`. The panel notes the sample count
+  and the distinction from `states`; a step without `trajectory` uses the
+  legacy interpolation and says so.
 - **Trap zones.** Long chains are split into four-ion DC electrode zones
   (`TRAP_ZONE_SIZE = 4`) by dark seams, matching the way real segmented traps
   control a chain region by region.
@@ -252,6 +298,17 @@ such in the panels and cards:
   [doi:10.1088/1367-2630/16/11/113068](https://doi.org/10.1088/1367-2630/16/11/113068).
 - [**IonQ Forte 2023**]{#src-forte}: *Benchmarking a trapped-ion quantum computer
   with 30 qubits*, [arXiv:2308.05071](https://arxiv.org/abs/2308.05071).
+- [**IonQ native gates**]{#src-ionq-native}: IonQ documentation,
+  *Getting started with native gates*,
+  [docs.ionq.com](https://docs.ionq.com/features/getting-started-with-native-gates).
+- [**IonQ Aria 2025**]{#src-ionq-aria}: IonQ, *IonQ Aria: Practical
+  Performance* (2025),
+  [ionq.com](https://www.ionq.com/resources/ionq-aria-practical-performance).
+- [**Quantinuum H2**]{#src-quantinuum-h2}: Quantinuum, *H2 Operation*
+  (Qubit species and native gate set),
+  [docs.quantinuum.com](https://docs.quantinuum.com/systems/user_guide/hardware_user_guide/h2.html).
+- [**AQT 2025**]{#src-aqt}: AQT, *Quantum Gates* and Arnica API reference,
+  [arnica.aqt.eu](https://arnica.aqt.eu/api/v1/docs).
 - [**Monroe notes**]{#src-monroe}: C. Monroe, *Primer on Mølmer-Sørensen Gates
   in Trapped Ions*,
   [lecture notes (PDF)](https://boulderschool.yale.edu/sites/default/files/files/MonroLectureNotes%20-%20IonTrapGates.pdf).

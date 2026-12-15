@@ -53,6 +53,7 @@ book:
         - docs/modules/tomography.qmd
     - part: "Examples"
       chapters:
+        - docs/examples/classic-circuits.qmd
         - docs/examples/qft-adder.qmd
         - docs/examples/performance.qmd
     - part: "Frontend"

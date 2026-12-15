@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -124,14 +125,14 @@ def test_main_prints_the_counts(basic_backend, monkeypatch, capsys):
 
 def test_main_does_not_print_a_huge_json(basic_backend, monkeypatch, capsys):
     monkeypatch.setattr(main, "backend", basic_backend, raising=False)
-    main.main("ghz16", 100, "auto", 3)
+    main.main("qft3", 100, "auto", 3)
     output = capsys.readouterr().out
     assert "not printed" in output
     assert "step 3" in output
 
 
 def test_the_api_module_never_imports_the_injected_backend():
-    source = open(qollab_api.__file__, encoding="utf-8").read()
+    source = Path(qollab_api.__file__).read_text(encoding="utf-8")
     assert "\nimport backend" not in source
 
 

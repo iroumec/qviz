@@ -52,9 +52,8 @@ export const state = {
 
   // The shader sources, loaded once.
   shaders: {
-    vert: null, frag: null, lensVert: null, lensFrag: null,
-    laserVert: null, laserFrag: null, busVert: null, busFrag: null,
-    railVert: null, railFrag: null,
+    vert: null, frag: null, laserVert: null, laserFrag: null,
+    busVert: null, busFrag: null, railVert: null, railFrag: null,
   },
 
   // The three.js objects.
@@ -84,17 +83,11 @@ export const state = {
     selection: [],
   },
 
-  // The laser model and its materials.
-  laser: {
-    template: null,
-    movingLight: null,
-    customLensMaterial: null,
-    plasticMaterial: null,
-    metalMaterial: null,
-  },
+  // The light that sweeps over the chain with the laser pulses.
+  laser: { movingLight: null },
 
   // The orbit of the camera around the chain. `target` is the point that is
-  // looked at; it is moved with the keyboard (WASD, space and left control).
+  // looked at; it is moved with the keyboard (WASD, space up and Q down).
   orbit: {
     azimuth: 0.7, elevation: 0.32, zoom: 1, fitRadius: 16,
     target: { x: 0, y: 0, z: 0 },

@@ -40,6 +40,10 @@ def _step_entry(step: MeasuredStep) -> dict:
         entry["phases"] = _round_list(op.phases)
     if op.name in _ANGLED:
         entry["angle"] = _round(op.angle)
+    if step.trajectory is not None:
+        entry["trajectory"] = [
+            _round_points(points) for points in step.trajectory
+        ]
 
     entry["cumulative_fidelity"] = _round(step.cumulative_fidelity)
     entry["states"] = _round_points(step.states)
@@ -52,7 +56,7 @@ def _step_entry(step: MeasuredStep) -> dict:
     return entry
 
 
-def format(measured: MeasuredCircuit) -> dict:  # noqa: A001 - module verb
+def format(measured: MeasuredCircuit) -> dict:
     """Build the JSON-ready dictionary for a measured circuit."""
     info = measured.native.backend
     initial_fidelity = 100.0 * (1.0 - info.profile.spam_error)

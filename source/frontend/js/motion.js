@@ -9,7 +9,7 @@
 const EPSILON = 1e-9;
 
 /** The vector ``v`` rotated by ``angle`` radians about the unit ``axis`` (Rodrigues). */
-export function rotateAbout(v, axis, angle) {
+function rotateAbout(v, axis, angle) {
   const [x, y, z] = axis;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
@@ -44,6 +44,37 @@ export function gateRotation(operation, phases, zAngle) {
   return null;
 }
 
+/**
+ * A movement that follows ``samples`` (the exact intermediate Bloch vectors of
+ * an entangling pulse, uniformly spaced in pulse angle) during ``ms``.
+ */
+export function makeTrajectoryMotion(samples, start, ms) {
+  const points = samples.map((point) => point.slice());
+  return {
+    from: points[0].slice(),
+    to: points[points.length - 1].slice(),
+    samples: points,
+    start,
+    ms,
+  };
+}
+
+/** A linear interpolation between the uniform samples of a trajectory. */
+function sampleTrajectory(samples, progress) {
+  const position = progress * (samples.length - 1);
+  const low = Math.floor(position);
+  const high = Math.min(samples.length - 1, low + 1);
+  const blend = position - low;
+  const first = samples[low];
+  const second = samples[high];
+  if (blend <= 0) return first.slice();
+  return [
+    first[0] + (second[0] - first[0]) * blend,
+    first[1] + (second[1] - first[1]) * blend,
+    first[2] + (second[2] - first[2]) * blend,
+  ];
+}
+
 /** The angle in (-pi, pi] that is equivalent to ``angle``. */
 export function wrapAngle(angle) {
   const turn = 2 * Math.PI;
@@ -70,18 +101,19 @@ export function makeMotion(from, to, rotation, start, ms) {
   return motion;
 }
 
-/** The vector of a motion at ``time`` (ms), and whether it is still moving. */
-export function animatedVector(motion, time) {
-  const progress = motion.ms > 0 ? Math.min(1, Math.max(0, (time - motion.start) / motion.ms)) : 1;
-  if (progress >= 1) return { vector: motion.to.slice(), moving: false };
+/** The trajectory sample at ``progress``, or ``null`` for a legacy motion. */
+function trajectoryAt(motion, progress) {
+  if (!motion.samples || motion.samples.length < 2) return null;
+  return sampleTrajectory(motion.samples, progress);
+}
+
+/** The legacy rotation or shortest-arc interpolation of a motion. */
+function interpolatedVector(motion, progress) {
   const eased = progress * progress * (3 - 2 * progress);
   const { from, to } = motion;
 
   if (motion.rotation) {
-    return {
-      vector: rotateAbout(from, motion.rotation.axis, motion.rotation.angle * eased),
-      moving: true,
-    };
+    return rotateAbout(from, motion.rotation.axis, motion.rotation.angle * eased);
   }
 
   const fromLength = length(from);
@@ -92,22 +124,25 @@ export function animatedVector(motion, time) {
   // Without two directions, or with them opposite (no single arc), the straight
   // line is the only choice.
   if (cos > 1 || cos < -1 + 1e-6) {
-    return {
-      vector: from.map((value, axis) => value + (to[axis] - value) * eased),
-      moving: true,
-    };
+    return from.map((value, axis) => value + (to[axis] - value) * eased);
   }
   const angle = Math.acos(Math.min(1, cos));
   if (angle < 1e-6) {
-    return { vector: from.map((value) => (value / fromLength) * blended), moving: true };
+    return from.map((value) => (value / fromLength) * blended);
   }
   const sinAngle = Math.sin(angle);
   const a = Math.sin((1 - eased) * angle) / sinAngle;
   const b = Math.sin(eased * angle) / sinAngle;
-  return {
-    vector: from.map((value, axis) =>
-      ((a * value) / fromLength + (b * to[axis]) / toLength) * blended
-    ),
-    moving: true,
-  };
+  return from.map((value, axis) =>
+    ((a * value) / fromLength + (b * to[axis]) / toLength) * blended
+  );
+}
+
+/** The vector of a motion at ``time`` (ms), and whether it is still moving. */
+export function animatedVector(motion, time) {
+  const progress = motion.ms > 0 ? Math.min(1, Math.max(0, (time - motion.start) / motion.ms)) : 1;
+  if (progress >= 1) return { vector: motion.to.slice(), moving: false };
+  const trajectory = trajectoryAt(motion, progress);
+  if (trajectory) return { vector: trajectory, moving: true };
+  return { vector: interpolatedVector(motion, progress), moving: true };
 }

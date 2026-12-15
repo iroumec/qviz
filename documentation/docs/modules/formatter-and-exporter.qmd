@@ -24,8 +24,10 @@ module: `from backend.core.formatter import formatter`, and called as
    `initial_fidelity` and `steps`.
 2. One entry is written for each step.
 3. A field that does not apply is left out. For example, `phases` is written only
-   for `gpi`, `gpi2` and `ms`, and `angle` is written only for `ms` and `zz`.
-4. Every floating-point number is rounded to `JSON_DECIMALS` decimals.
+   for `gpi`, `gpi2` and `ms`, `angle` is written only for `ms` and `zz`, and
+   `trajectory` is written only when the step has one (`ms` and `zz`).
+4. Every floating-point number is rounded to `JSON_DECIMALS` decimals, including
+   the points inside `trajectory`.
 5. The value `-0.0` is written as `0.0`.
 
 The full list of keys is given in the

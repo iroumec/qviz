@@ -38,7 +38,7 @@ and return plain values and **JSON text**, never dictionaries.
 
 | Function | Purpose |
 | --- | --- |
-| `CIRCUITS` | The example circuits by name: `bell`, `bell_distant`, `ghz3`, `ghz16`, `layered16`. |
+| `CIRCUITS` | The example circuits by name: `bell`, `bell_distant`, `ghz3`, `qft3`, `grover2`, `grover3`, `shor`, `deutsch_jozsa`, `bernstein_vazirani`. The catalog lives in `resources/examples/catalog.py`; the wide performance circuits are kept as OpenQASM files for manual loading. |
 | `build_circuit(name)` | Builds one of them; an unknown name raises `QVizError`. |
 | `parse_entangler(value)` | Turns `"auto"`, `"ms"` or `"zz"` into `None`, `"ms"` or `"zz"`. Any other text is an error, never a silent default. |
 | `circuits()` | The selector entries as JSON: `[{"file": …, "label": …}]`. |
@@ -67,7 +67,7 @@ measures one step and prints the most frequent outcomes. It is the only place in
 the project, apart from the scripts, that calls `print`.
 
 The signature is on one line because Qollab requires it. For that reason,
-`.flake8` ignores `E501` for this file only.
+Ruff ignores `E501` for this file only, in `pyproject.toml`.
 
 ## `resources/scripts/server.py` {.unnumbered}
 

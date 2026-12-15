@@ -22,8 +22,9 @@ schema is stored in `documentation/schema/visualization.schema.json`.
 | `targets` | array of integers | always | The qubits that the operation acts on. One qubit for `gpi`, `gpi2` and `virtual_z`. Two qubits for `ms` and `zz`. |
 | `phases` | array of numbers | `gpi`, `gpi2`, `ms` | The logical phases, in radians. One value for `gpi` and `gpi2`. Two values for `ms`. |
 | `angle` | number | `ms`, `zz` | The entanglement angle, in turns, in the range [0, 0.25]. |
+| `trajectory` | array of arrays of `[x, y, z]` | `ms`, `zz` (optional) | One sampled sequence per target, parallel to `targets`: exact reduced Bloch vectors during the pulse, sampled uniformly in pulse angle from before the gate to after it. At least 2 samples per target; the last equals the post-step `states`. Old JSON without this field stays valid; the viewer falls back to interpolation. |
 | `cumulative_fidelity` | number | always | The global fidelity after the step, in percent. |
-| `states` | array of `[x, y, z]` | always | The reduced Bloch vector of every qubit, after the step. One entry per qubit. |
+| `states` | array of `[x, y, z]` | always | The reduced Bloch vector of every qubit, **after** the step. One entry per qubit. During an `ms`/`zz` pulse, the intermediate states are in `trajectory`. |
 | `vibration` | array of numbers | always | The vibration amplitude of every qubit, in [0, 1]. It is zero below the threshold. |
 | `cumulative_cost` | number | always | The estimated cost so far, in USD, for the given number of shots. |
 | `probabilities` | array of `[p0, p1]` | always | `[p(|0⟩), p(|1⟩)]` for every qubit. |
@@ -32,11 +33,20 @@ schema is stored in `documentation/schema/visualization.schema.json`.
 | `fidelities` | array of numbers | always | The fidelity of every qubit after the step, in percent. It starts at 100. |
 
 The `phases` field is the **logical** phase, that is, the phase that appears in
-the circuit with explicit virtual Z gates. The physical laser phase would be
-`phase - virtual_z[qubit]`, and it is not written.
+the circuit with explicit virtual Z gates. The physical laser phase is
+$\varphi_{\text{física}} = \varphi_{\text{lógica}} - \text{virtual\_z}[qubit]$ (the viewer shows both for each target);
+the JSON carries only the logical phase. `VirtualZ` changes the logical frame in
+software, so it fires no physical beam.
 
 The lengths of `states`, `vibration`, `probabilities`, `virtual_z`, `inactivity`
-and `fidelities` are all equal to `total_qubits`.
+and `fidelities` are all equal to `total_qubits`. `trajectory` is parallel to
+`targets` (two sequences for `ms`/`zz`), and each sequence has the same number of
+samples (25 by default, `TRAJECTORY_SAMPLES`, minimum 2). It is forbidden on
+`gpi`, `gpi2` and `virtual_z`.
+
+Gate durations, timing profiles and laser waveforms are **not** part of this
+contract: the backend writes no durations, and the viewer derives didactic or
+estimated timing from the backend name.
 
 ## A full example {.unnumbered}
 

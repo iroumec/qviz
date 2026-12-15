@@ -1,7 +1,9 @@
 // The panels around the scene: the readouts, the detail of the step, the
 // fidelity panel and the measurement.
 
-import { OPERATIONS } from "./config.js";
+import {
+  OPERATIONS, TIMING_PROFILES, physicalPhase, timingProfileFor,
+} from "./config.js";
 import { sampleStep } from "./host.js";
 import {
   BRIGHT_PHOTONS,
@@ -14,7 +16,9 @@ import {
 import { formatUs, stepDurationUs } from "./timing.js";
 import { playMeasureSound } from "./sound.js";
 import { state } from "./state.js";
-import { ketMath, probCorrectionMath, probOneMath, qubitMath, setError } from "./utils.js";
+import {
+  ketMath, physicalPhaseMath, probCorrectionMath, probOneMath, qubitMath, setError,
+} from "./utils.js";
 
 // The step of the last fidelity number that was popped, so a number is shown
 // once per step and not again while the same step is redrawn.
@@ -43,6 +47,115 @@ export function updateReadouts(step) {
   }
 }
 
+function operationInfo(step) {
+  const operation = OPERATIONS[step.operation] || { name: step.operation, kind: "1q" };
+  const detail = operation.kind === "2q" ? TEXT.op2q
+    : operation.kind === "vz" ? TEXT.opvz : TEXT.op1q;
+  return { operation, detail };
+}
+
+/** The logical and physical phase of every target that carries a phase. */
+function phaseDetails(step) {
+  if (!step.phases) return [];
+  return step.targets.map((q, index) => {
+    const logical = step.phases[index] || 0;
+    const virtualZ = step.virtual_z && step.virtual_z[q] !== undefined
+      ? step.virtual_z[q] : 0;
+    return { q, logical, virtualZ, physical: physicalPhase(logical, virtualZ) };
+  });
+}
+
+function phaseRowsHtml(details) {
+  if (!details.length) return "";
+  const logical = details.map((item) => item.logical.toFixed(4)).join(", ");
+  const physical = details.map((item) => item.physical.toFixed(4)).join(", ");
+  return `<tr><td>${TEXT.phases}</td><td>${logical}</td></tr>` +
+    `<tr><td>${TEXT.physicalPhases}</td><td>${physical}</td></tr>`;
+}
+
+function phaseNoteHtml(step, details) {
+  if (details.length) {
+    const values = details.map((item) =>
+      `${qubitMath(item.q)}: ${item.logical.toFixed(4)} − ` +
+      `${item.virtualZ.toFixed(4)} = ${item.physical.toFixed(4)}`
+    ).join(" · ");
+    return `<p class="hint phase-note">${TEXT.physicalPhaseHint}: ${values}</p>`;
+  }
+  if (step.operation === "virtual_z") {
+    return `<p class="hint phase-note">${TEXT.virtualZNote}</p>`;
+  }
+  return "";
+}
+
+/** A compact, localised description of the timing profile of a backend. */
+function formatRangeUs(range) {
+  if (!range) return "—";
+  if (range.min === range.max) return "≈ " + formatUs(range.min);
+  return `${formatUs(range.min)} – ${formatUs(range.max)}`;
+}
+
+function timingProfileText(backend) {
+  const selected = timingProfileFor(backend);
+  const profile = TIMING_PROFILES[selected.id] || TIMING_PROFILES.didactic;
+  const name = TEXT.timingProfiles[profile.id] || profile.id;
+  return `${name} (${TEXT.estimated}) · ${TEXT.singleQ} ${formatRangeUs(profile.singleQRangeUs)}` +
+    ` · ${TEXT.twoQ} ${formatRangeUs(profile.twoQRangeUs)}`;
+}
+
+function trajectoryNoteHtml(step) {
+  if (step.trajectory) {
+    const samples = step.trajectory[0] ? step.trajectory[0].length : 0;
+    return `<p class="hint trajectory-note">${TEXT.trajectoryNote(samples)}</p>`;
+  }
+  if (step.operation === "ms" || step.operation === "zz") {
+    return `<p class="hint trajectory-note">${TEXT.trajectoryFallback}</p>`;
+  }
+  return "";
+}
+
+function stepSummaryHtml(step, operation, detail) {
+  const details = phaseDetails(step);
+  const profile = timingProfileFor(state.data.backend);
+  let html = `<div class="op-line"><span class="op-badge op-${operation.kind}">${operation.name}</span></div>` +
+    `<p class="op-detail">${detail}</p>` +
+    `<table class="kv"><tr><td>${TEXT.targets}</td><td>` +
+    step.targets.map((t) => `<span class="qchip">${qubitMath(t)}</span>`).join(" ") + "</td></tr>";
+  html += phaseRowsHtml(details);
+  if (typeof step.angle === "number") {
+    html += `<tr><td>${TEXT.angle}</td><td>${step.angle.toFixed(4)}</td></tr>`;
+  }
+  const duration = stepDurationUs(step, profile);
+  html += `<tr><td>${TEXT.duration}</td><td title="${profile.source}">${formatUs(duration)}</td></tr>`;
+  html += `<tr><td>${TEXT.cumTime}</td><td>${formatUs(state.timing.cumulativeUs || 0)}</td></tr>`;
+  html += `<tr><td>${TEXT.cumFidelity}</td><td>${step.cumulative_fidelity.toFixed(4)} %</td></tr>`;
+  html += `<tr><td>${TEXT.cumCost}</td><td>$${step.cumulative_cost.toFixed(6)}</td></tr>`;
+  html += "</table>";
+  html += phaseNoteHtml(step, details);
+  html += trajectoryNoteHtml(step);
+  html += `<p class="hint timing-note">${TEXT.timingNote(timingProfileText(state.data.backend))}</p>`;
+  return html;
+}
+
+function qubitRowHtml(q, step) {
+  const qubit = state.qubits[q] || {};
+  const idleUs = state.timing.idleUs && state.timing.idleUs[q] !== undefined
+    ? state.timing.idleUs[q] : (qubit.idleUs || 0);
+  const purity = qubit.purity !== undefined ? qubit.purity : 1;
+  const crosstalk = qubit.crosstalk || 0;
+  return `<tr><td>${qubitMath(q)}</td><td>${step.virtual_z[q].toFixed(2)}</td>` +
+    `<td>${step.inactivity[q]} · ${formatUs(idleUs)}</td>` +
+    `<td>${purity.toFixed(2)}</td><td>${step.fidelities[q].toFixed(2)}</td>` +
+    `<td>${step.vibration[q].toFixed(3)}</td><td>${crosstalk.toFixed(3)}</td></tr>`;
+}
+
+function qubitsTableHtml(step, count) {
+  let html = `<div class="qubits-scroll"><table class="qubits"><thead><tr><th></th><th>${TEXT.virtualZ}</th>` +
+    `<th>${TEXT.inactivity}</th><th>${TEXT.purity}</th><th>${TEXT.fidelity}</th>` +
+    `<th>${TEXT.vibration}</th><th>${TEXT.crosstalk}</th></tr></thead><tbody>`;
+  for (let q = 0; q < count; q++) html += qubitRowHtml(q, step);
+  return html + "</tbody></table></div>";
+}
+
 /** Show every field of the current step in the step-details panel. */
 export function renderDetails(step) {
   const content = document.getElementById("detailsContent");
@@ -50,43 +163,9 @@ export function renderDetails(step) {
     content.innerHTML = `<p class="hint">${TEXT.initial}</p>`;
     return;
   }
+  const { operation, detail } = operationInfo(step);
   const count = state.data.total_qubits;
-  const operation = OPERATIONS[step.operation] || { name: step.operation, kind: "1q" };
-  const detail = operation.kind === "2q" ? TEXT.op2q
-    : operation.kind === "vz" ? TEXT.opvz : TEXT.op1q;
-
-  let html = `<div class="op-line"><span class="op-badge op-${operation.kind}">${operation.name}</span></div>` +
-    `<p class="op-detail">${detail}</p>` +
-    `<table class="kv"><tr><td>${TEXT.targets}</td><td>` +
-    step.targets.map((t) => `<span class="qchip">${qubitMath(t)}</span>`).join(" ") + "</td></tr>";
-  if (step.phases) {
-    html += `<tr><td>${TEXT.phases}</td><td>${step.phases.map((p) => p.toFixed(4)).join(", ")}</td></tr>`;
-  }
-  if (typeof step.angle === "number") {
-    html += `<tr><td>${TEXT.angle}</td><td>${step.angle.toFixed(4)}</td></tr>`;
-  }
-  html += `<tr><td>${TEXT.duration}</td><td>${formatUs(stepDurationUs(step))}</td></tr>`;
-  html += `<tr><td>${TEXT.cumTime}</td><td>${formatUs(state.timing.cumulativeUs || 0)}</td></tr>`;
-  html += `<tr><td>${TEXT.cumFidelity}</td><td>${step.cumulative_fidelity.toFixed(4)} %</td></tr>`;
-  html += `<tr><td>${TEXT.cumCost}</td><td>$${step.cumulative_cost.toFixed(6)}</td></tr>`;
-  html += "</table>";
-
-  html += `<div class="qubits-scroll"><table class="qubits"><thead><tr><th></th><th>${TEXT.virtualZ}</th>` +
-    `<th>${TEXT.inactivity}</th><th>${TEXT.purity}</th><th>${TEXT.fidelity}</th>` +
-    `<th>${TEXT.vibration}</th><th>${TEXT.crosstalk}</th></tr></thead><tbody>`;
-  for (let q = 0; q < count; q++) {
-    const qubit = state.qubits[q] || {};
-    const idleUs = state.timing.idleUs && state.timing.idleUs[q] !== undefined
-      ? state.timing.idleUs[q] : (qubit.idleUs || 0);
-    const purity = qubit.purity !== undefined ? qubit.purity : 1;
-    const crosstalk = qubit.crosstalk || 0;
-    html += `<tr><td>${qubitMath(q)}</td><td>${step.virtual_z[q].toFixed(2)}</td>` +
-      `<td>${step.inactivity[q]} · ${formatUs(idleUs)}</td>` +
-      `<td>${purity.toFixed(2)}</td><td>${step.fidelities[q].toFixed(2)}</td>` +
-      `<td>${step.vibration[q].toFixed(3)}</td><td>${crosstalk.toFixed(3)}</td></tr>`;
-  }
-  html += "</tbody></table></div>";
-  content.innerHTML = html;
+  content.innerHTML = stepSummaryHtml(step, operation, detail) + qubitsTableHtml(step, count);
 }
 
 /** A readable model name: "basic_simulator" -> "Basic simulator". */
@@ -121,6 +200,13 @@ export function updateSimulationDetails() {
     referenceRow.style.display = "none";
   }
 
+  const timing = document.getElementById("simTiming");
+  if (timing) {
+    const profile = timingProfileFor(state.data.backend);
+    timing.textContent = timingProfileText(state.data.backend);
+    timing.title = profile.source || "";
+  }
+
   document.getElementById("simInitial").textContent = state.data.initial_fidelity + "%";
   document.getElementById("simQubits").textContent = String(state.data.total_qubits);
   document.getElementById("simSteps").textContent = String(state.data.steps.length);
@@ -145,16 +231,29 @@ const PAGE_LANG =
     && document.documentElement.lang) || "es";
 const ENGLISH = PAGE_LANG.toLowerCase().startsWith("en");
 const FIDELITY_LABEL = ENGLISH ? "Fidelity" : "Fidelidad";
+const PHASE_FORMULA = physicalPhaseMath();
 
 // The texts of the panels, in the language of the page.
 const TEXT = ENGLISH
   ? {
+      guide: "Guide",
+      tour: "Guided tour",
+      tourObjective: "Objective",
+      tourWatch: "What to watch",
+      tourWhy: "Why these native gates",
+      tourMilestones: "Milestones",
+      tourPrediction: "Prediction",
+      tourMeasure: "Measure final state",
       probabilities: "Probabilities",
       probabilitiesHint: `${probOneMath()} = probability of measuring 1 on each qubit.`,
       details: "Step details",
       zAxis: `z (${ketMath(0)} up)`,
       simulation: "Simulation details",
       model: "Model", reference: "Reference", initialFidelity: "Initial fidelity", qubits: "Qubits", steps: "Steps",
+      timingProfile: "Timing profile", estimated: "estimate",
+      timingProfiles: { didactic: "Didactic", ionq: "IonQ", quantinuum: "Quantinuum" },
+      singleQ: "1Q", twoQ: "2Q",
+      timingNote: (profile) => `Estimated duration from the ${profile}; not a machine calibration.`,
       measurementTitle: "Measurement", step: "Step", shots: "Shots",
       close: "Close", correction: "The probability is corrected with the fidelity",
       more: (n) => `… and ${n} more results.`, adjusted: "adjusted", measured: "measured",
@@ -163,30 +262,48 @@ const TEXT = ENGLISH
       selectTitle: "Circuits generated in out/", fileTitle: "Circuit in OpenQASM 2 or 3",
       shotsTitle: "Number of shots", resetTitle: "Restart", prevTitle: "Previous step",
       timeScale: "Time", timeScaleTitle: "Animation speed",
-      gateTimeTitle: "Physical duration of the pulse",
+      gateTimeTitle: "Estimated physical duration of the pulse",
       nextTitle: "Next step", zoomIn: "Zoom in", zoomOut: "Zoom out",
       detailsHint: `Choose a circuit from the list or load your own in OpenQASM (<code>.qasm</code>): the <i>Load circuit</i> button, or drop the file.`,
-      legend: "drag: rotate · right click: move · wheel: zoom · WASD + space/ctrl: move",
+      legend: "drag: rotate · right click: move · wheel: zoom · WASD: move · space/Q: up/down",
       play: "Play", pause: "Pause", resume: "Resume", restart: "Restart", stepWord: "step",
       initial: `Initial state: every ion in ${ketMath(0)}.`,
       targets: "Target qubits",
-      phases: "Phases (rad)", angle: "Angle (turns)",
-      duration: "Physical duration", cumTime: "Accumulated time",
+      phases: "Logical phases (rad)", physicalPhases: "Physical laser phase (rad)",
+      physicalPhaseHint: PHASE_FORMULA,
+      virtualZNote: `VirtualZ is a software frame change: it fires no beam. Later gates use ${PHASE_FORMULA}.`,
+      trajectoryNote: (n) => `Exact trajectory during the pulse: ${n} samples per qubit, uniform in pulse angle. The JSON <code>states</code> are only the post-step state.`,
+      trajectoryFallback: "This step carries no <code>trajectory</code>: the viewer interpolates between the before and after states.",
+      angle: "Angle (turns)",
+      duration: "Estimated physical duration", cumTime: "Accumulated time",
       histogram: "Outcome histogram", threshold: "Detection threshold",
       fluorescence: "Dark / bright photons", confidence: "Confidence",
       detected: "detected", photons: "photons",
       cumFidelity: "Accumulated fidelity", cumCost: "Accumulated cost",
       virtualZ: "VirtualZ", inactivity: "Inact.", purity: "Purity",
       fidelity: "Fid.", vibration: "Vibr.", crosstalk: "X-talk",
-      op1q: "single-qubit gate", op2q: "two-qubit entangling gate", opvz: "virtual phase rotation",
+      op1q: "single-qubit gate", op2q: "two-qubit entangling gate",
+      opvz: "virtual phase rotation (software frame change; fires no laser)",
     }
   : {
+      guide: "Guía",
+      tour: "Recorrido guiado",
+      tourObjective: "Objetivo",
+      tourWatch: "Para mirar",
+      tourWhy: "Por qué estas compuertas nativas",
+      tourMilestones: "Hitos",
+      tourPrediction: "Predicción",
+      tourMeasure: "Medir el estado final",
       probabilities: "Probabilidades",
       probabilitiesHint: `${probOneMath()} = probabilidad de medir 1 en cada qubit.`,
       details: "Detalle del paso",
       zAxis: `z (${ketMath(0)} arriba)`,
       simulation: "Detalles de la simulación",
       model: "Modelo", reference: "Referencia", initialFidelity: "Fidelidad inicial", qubits: "Qubits", steps: "Pasos",
+      timingProfile: "Perfil de tiempos", estimated: "estimado",
+      timingProfiles: { didactic: "Didáctico", ionq: "IonQ", quantinuum: "Quantinuum" },
+      singleQ: "1Q", twoQ: "2Q",
+      timingNote: (profile) => `Duración estimada con el perfil ${profile}; no es una calibración de la máquina.`,
       measurementTitle: "Medición", step: "Paso", shots: "Shots",
       close: "Cerrar", correction: "La probabilidad se corrige con la fidelidad",
       more: (n) => `… y ${n} resultados más.`, adjusted: "ajustado", measured: "medido",
@@ -195,50 +312,62 @@ const TEXT = ENGLISH
       selectTitle: "Circuitos generados en out/", fileTitle: "Circuito en OpenQASM 2 o 3",
       shotsTitle: "Número de shots", resetTitle: "Reiniciar", prevTitle: "Paso anterior",
       timeScale: "Tiempo", timeScaleTitle: "Velocidad de la animación",
-      gateTimeTitle: "Duración física del pulso",
+      gateTimeTitle: "Duración física estimada del pulso",
       nextTitle: "Paso siguiente", zoomIn: "Acercar", zoomOut: "Alejar",
       detailsHint: `Elegí un circuito de la lista o cargá el tuyo en OpenQASM (<code>.qasm</code>): botón <i>Cargar circuito</i> o arrastrá el archivo.`,
-      legend: "arrastrar: rotar · clic derecho: mover · rueda: zoom · WASD + espacio/ctrl: mover",
+      legend: "arrastrar: rotar · clic derecho: mover · rueda: zoom · WASD: mover · espacio/Q: subir/bajar",
       play: "Play", pause: "Pausa", resume: "Reanudar", restart: "Reiniciar", stepWord: "paso",
       initial: `Estado inicial: todos los iones en ${ketMath(0)}.`,
       targets: "Qubits objetivo",
-      phases: "Fases (rad)", angle: "Ángulo (turnos)",
-      duration: "Duración física", cumTime: "Tiempo acumulado",
+      phases: "Fases lógicas (rad)", physicalPhases: "Fase física del láser (rad)",
+      physicalPhaseHint: PHASE_FORMULA,
+      virtualZNote: `VirtualZ es un cambio de marco por software: no dispara ningún haz. Las compuertas siguientes usan ${PHASE_FORMULA}.`,
+      trajectoryNote: (n) => `Trayectoria exacta durante el pulso: ${n} muestras por qubit, uniformes en el ángulo del pulso. Los <code>states</code> del JSON son solo el estado al terminar el paso.`,
+      trajectoryFallback: "Este paso no trae <code>trajectory</code>: el visor interpola entre el estado anterior y el posterior.",
+      angle: "Ángulo (turnos)",
+      duration: "Duración física estimada", cumTime: "Tiempo acumulado",
       histogram: "Histograma de resultados", threshold: "Umbral de detección",
       fluorescence: "Fotones oscuro / brillante", confidence: "Confianza",
       detected: "detectado", photons: "fotones",
       cumFidelity: "Fidelidad acumulada", cumCost: "Costo acumulado",
       virtualZ: "VirtualZ", inactivity: "Inact.", purity: "Pureza",
       fidelity: "Fidel.", vibration: "Vibr.", crosstalk: "Crosstalk",
-      op1q: "compuerta de un qubit", op2q: "compuerta entrelazadora de dos qubits", opvz: "rotación virtual de fase",
+      op1q: "compuerta de un qubit", op2q: "compuerta entrelazadora de dos qubits",
+      opvz: "rotación virtual de fase (cambio de marco por software; no dispara láser)",
     };
 
-/** Translate the panel titles and wire the collapse of each panel. */
-export function initPanels() {
-  const select = document.getElementById("fileSelect");
-  if (select) select.setAttribute("aria-label", ENGLISH ? "Circuit" : "Circuito");
-  const shots = document.getElementById("shots");
-  if (shots) shots.setAttribute("aria-label", ENGLISH ? "Shots" : "Disparos");
-  const timeScale = document.getElementById("timeScale");
-  if (timeScale) timeScale.setAttribute("aria-label", ENGLISH ? "Time scale" : "Escala de tiempo");
-  for (const node of document.querySelectorAll("[data-i18n]")) {
-    const key = node.getAttribute("data-i18n");
-    if (TEXT[key]) node.innerHTML = TEXT[key];
+function labelControl(id, label) {
+  const node = document.getElementById(id);
+  if (node) node.setAttribute("aria-label", label);
+}
+
+function translateNodes(selector, attribute, apply) {
+  for (const node of document.querySelectorAll(selector)) {
+    const value = TEXT[node.getAttribute(attribute)];
+    if (value) apply(node, value);
   }
-  for (const node of document.querySelectorAll("[data-i18n-title]")) {
-    const key = node.getAttribute("data-i18n-title");
-    if (TEXT[key]) node.title = TEXT[key];
-  }
-  for (const node of document.querySelectorAll("[data-i18n-aria]")) {
-    const key = node.getAttribute("data-i18n-aria");
-    if (TEXT[key]) node.setAttribute("aria-label", TEXT[key]);
-  }
+}
+
+function initCollapsiblePanels() {
   for (const head of document.querySelectorAll(".panel-head")) {
     head.addEventListener("click", () => {
       const collapsed = head.nextElementSibling.classList.toggle("collapsed");
       head.setAttribute("aria-expanded", String(!collapsed));
     });
   }
+}
+
+/** Translate the panel titles and wire the collapse of each panel. */
+export function initPanels() {
+  labelControl("fileSelect", ENGLISH ? "Circuit" : "Circuito");
+  labelControl("shots", ENGLISH ? "Shots" : "Disparos");
+  labelControl("timeScale", ENGLISH ? "Time scale" : "Escala de tiempo");
+  translateNodes("[data-i18n]", "data-i18n", (node, value) => { node.innerHTML = value; });
+  translateNodes("[data-i18n-title]", "data-i18n-title", (node, value) => { node.title = value; });
+  translateNodes("[data-i18n-aria]", "data-i18n-aria", (node, value) => {
+    node.setAttribute("aria-label", value);
+  });
+  initCollapsiblePanels();
 }
 
 /** Say the current step to a screen reader: the gate, its qubits and the fidelity. */
@@ -265,11 +394,30 @@ export function announceStep(step) {
  * above 99 %, muted sand above 95 % and dull clay below; the error value takes
  * the same colour.
  */
+function healthColor(clamped) {
+  if (clamped >= 99) return "var(--ok)";
+  if (clamped >= 95) return "var(--warn)";
+  return "var(--bad)";
+}
+
+function updateFidelityLoss(step, clamped) {
+  // What this step subtracted from the fidelity: the difference with the
+  // previous step (or with the initial fidelity for the first step). It is
+  // popped over the panel, like a damage number, when a gate is applied.
+  const previous = state.stepIndex <= 1
+    ? state.data.initial_fidelity
+    : state.data.steps[state.stepIndex - 2].cumulative_fidelity;
+  const loss = step ? Math.max(0, previous - clamped) : 0;
+  if (step && loss > 0 && state.stepIndex > lastFidelityStep) {
+    showFidelityLoss(loss);
+  }
+}
+
 export function updateHealth(step) {
   if (!state.data) return;
   const value = step ? step.cumulative_fidelity : state.data.initial_fidelity;
   const clamped = Math.max(0, Math.min(100, value));
-  const color = clamped >= 99 ? "var(--ok)" : clamped >= 95 ? "var(--warn)" : "var(--bad)";
+  const color = healthColor(clamped);
 
   document.getElementById("fidelityLabel").textContent = FIDELITY_LABEL;
   document.getElementById("healthValue").textContent = clamped.toFixed(2) + "%";
@@ -284,16 +432,7 @@ export function updateHealth(step) {
   error.textContent = (100 - clamped).toFixed(2) + "%";
   error.style.color = color;
 
-  // What this step subtracted from the fidelity: the difference with the
-  // previous step (or with the initial fidelity for the first step). It is
-  // popped over the panel, like a damage number, when a gate is applied.
-  const previous = state.stepIndex <= 1
-    ? state.data.initial_fidelity
-    : state.data.steps[state.stepIndex - 2].cumulative_fidelity;
-  const loss = step ? Math.max(0, previous - clamped) : 0;
-  if (step && loss > 0 && state.stepIndex > lastFidelityStep) {
-    showFidelityLoss(loss);
-  }
+  updateFidelityLoss(step, clamped);
   lastFidelityStep = state.stepIndex;
 }
 
@@ -320,15 +459,12 @@ export function closeMeasurement() {
  * so the correlations of the entanglement are kept. The JSON only has marginal
  * probabilities, which cannot give them, so there is no other way to measure.
  */
-export async function runMeasurement() {
-  if (!state.data) return;
-  const shots = Math.max(
-    1,
-    Math.min(100000, Math.round(Number(document.getElementById("shots").value) || 1024))
-  );
-  const n = state.data.total_qubits;
-  const step = state.stepIndex === 0 ? null : state.data.steps[state.stepIndex - 1];
+function readShots() {
+  const value = Number(document.getElementById("shots").value) || 1024;
+  return Math.max(1, Math.min(100000, Math.round(value)));
+}
 
+function adjustedProbabilities(step, n) {
   const p1 = [];
   const fidelity = [];
   for (let q = 0; q < n; q++) {
@@ -337,6 +473,19 @@ export async function runMeasurement() {
     p1.push(0.5 + (base - 0.5) * f);
     fidelity.push(f);
   }
+  return { p1, fidelity };
+}
+
+function measurementError(error) {
+  return (ENGLISH ? "Could not measure: " : "No se pudo medir: ") + error.message;
+}
+
+export async function runMeasurement() {
+  if (!state.data) return;
+  const shots = readShots();
+  const n = state.data.total_qubits;
+  const step = state.stepIndex === 0 ? null : state.data.steps[state.stepIndex - 1];
+  const { p1, fidelity } = adjustedProbabilities(step, n);
 
   const at = state.stepIndex;
   const measured = state.data;
@@ -344,7 +493,7 @@ export async function runMeasurement() {
   try {
     sorted = await sampleStep(state.data, at, shots);
   } catch (error) {
-    setError((ENGLISH ? "Could not measure: " : "No se pudo medir: ") + error.message);
+    setError(measurementError(error));
     return;
   }
   // The user may have moved to another step or file while the backend worked.

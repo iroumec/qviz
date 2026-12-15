@@ -7,9 +7,9 @@ import { BOX, ENVIRONMENT_INTENSITY, LABEL_Y, LENS_Y, MOVE_SPEED, SPACING, TABLE
 import { animatedVector } from "./motion.js";
 import { state } from "./state.js";
 import { PALETTES, hexToRgb } from "./settings.js";
-import { qubitLabel, showStageMessage, t } from "./utils.js";
+import { isEditing, qubitLabel, showStageMessage, t } from "./utils.js";
 import { loadShaders } from "./shaders.js";
-import { createLaserBeams, createLaserHead, loadLaserModel, pulseIntensity } from "./laser.js";
+import { createLaserBeams, createLaserHead, pulseIntensity } from "./laser.js";
 import { createPhononBus, updatePhonon } from "./phonon.js";
 import { createIonTrap, updateTrap } from "./trap.js";
 import { createHorizontalLayer, updateHorizontal } from "./horizontal.js";
@@ -94,39 +94,18 @@ function blochUniforms() {
 
 const DETAIL_LEVELS = { outline: 0, simple: 1, full: 2 };
 
-/**
- * Apply the view options (state.view) to the scene: the palette and the shape of
- * the spheres, the groups that are shown, the lights and the motion. It is safe to
- * call it before the scene exists, and again after every rebuild.
- */
-export function applyViewToScene() {
-  const view = state.view;
-  // The theme is a class on the document, so it applies before the renderer
-  // exists and does not need the 3D scene.
-  document.documentElement.classList.toggle("theme-light", view.theme === "light");
-  const { renderer, scene, groups, instMesh } = state.three;
-  if (!renderer || !view.palette) return;
-
-  renderer.toneMappingExposure = BASE_EXPOSURE * view.brightness;
-  scene.environmentIntensity = ENVIRONMENT_INTENSITY * view.lights;
-  for (const light of [...state.three.lights, ...state.three.ionLights]) {
-    light.intensity = light.userData.base * view.lights;
-  }
-
+function applyGroupVisibility(view) {
   const shown = {
     environment: view.showEnvironment, trap: view.showTrap,
     horizontal: view.showHorizontal, lasers: view.showLasers, bus: view.showBus,
     labels: view.showLabels, values: view.valueLabels,
   };
   for (const [name, visible] of Object.entries(shown)) {
-    if (groups[name]) groups[name].visible = visible;
+    if (state.three.groups[name]) state.three.groups[name].visible = visible;
   }
+}
 
-  if (state.three.laserMesh) {
-    state.three.laserMesh.material.uniforms.uLaserGain.value = view.laserGain;
-  }
-
-  if (!instMesh) return;
+function applyShaderView(instMesh, view) {
   const palette = PALETTES[view.palette];
   const u = instMesh.material.uniforms;
   const colours = {
@@ -146,7 +125,9 @@ export function applyViewToScene() {
   u.uDetail.value = DETAIL_LEVELS[view.sphereDetail];
   u.uMotion.value = view.reducedMotion ? 0 : 1;
   u.uHalo.value = view.halo ? 1 : 0;
+}
 
+function applyBlendMode(instMesh, view) {
   const material = instMesh.material;
   const blending = view.sphereBlend === "glow" ? THREE.AdditiveBlending : THREE.NormalBlending;
   const depthTest = !view.vectorOnTop;
@@ -158,22 +139,65 @@ export function applyViewToScene() {
   instMesh.renderOrder = view.vectorOnTop ? 10 : 0;
 }
 
-/** Build the chain of ions, one sphere per qubit, as one instanced mesh. */
-export function buildScene(n) {
-  if (!state.three.renderer) {
-    state.qubits.length = 0;
-    return;
+/**
+ * Apply the view options (state.view) to the scene: the palette and the shape of
+ * the spheres, the groups that are shown, the lights and the motion. It is safe to
+ * call it before the scene exists, and again after every rebuild.
+ */
+export function applyViewToScene() {
+  const view = state.view;
+  // The theme is a class on the document, so it applies before the renderer
+  // exists and does not need the 3D scene.
+  document.documentElement.classList.toggle("theme-light", view.theme === "light");
+  const { renderer, scene, instMesh } = state.three;
+  if (!renderer || !view.palette) return;
+
+  renderer.toneMappingExposure = BASE_EXPOSURE * view.brightness;
+  scene.environmentIntensity = ENVIRONMENT_INTENSITY * view.lights;
+  for (const light of [...state.three.lights, ...state.three.ionLights]) {
+    light.intensity = light.userData.base * view.lights;
+  }
+  applyGroupVisibility(view);
+
+  if (state.three.laserMesh) {
+    state.three.laserMesh.material.uniforms.uLaserGain.value = view.laserGain;
   }
 
-  // Loading another circuit with the same number of ions reuses the whole
-  // scene: the labels, the laser heads, the trap and the environment do not
-  // change, and rebuilding them is the most expensive part of a load.
-  if (state.three.instMesh && state.qubits.length === n) {
-    state.orbit.target = { x: 0, y: 0, z: 0 };
-    state.hovered = [];
-    return;
-  }
+  if (!instMesh) return;
+  applyShaderView(instMesh, view);
+  applyBlendMode(instMesh, view);
+}
 
+function resetOrbitTarget() {
+  state.orbit.target = { x: 0, y: 0, z: 0 };
+}
+
+/** Release the GPU buffers and textures of a material. */
+function disposeMaterial(material) {
+  for (const value of Object.values(material)) {
+    if (value && value.isTexture) value.dispose();
+  }
+  material.dispose();
+}
+
+/** Release the resources of the scene before rebuilding it. */
+function disposeWorld() {
+  const geometries = new Set();
+  const materials = new Set();
+  state.three.world.traverse((object) => {
+    if (object.geometry) geometries.add(object.geometry);
+    if (Array.isArray(object.material)) {
+      for (const material of object.material) materials.add(material);
+    } else if (object.material) {
+      materials.add(object.material);
+    }
+  });
+  for (const geometry of geometries) geometry.dispose();
+  for (const material of materials) disposeMaterial(material);
+}
+
+function clearScene() {
+  disposeWorld();
   while (state.three.world.children.length) {
     state.three.world.remove(state.three.world.children[0]);
   }
@@ -182,8 +206,10 @@ export function buildScene(n) {
   state.three.trapGlow = [];
   state.three.trapPads = [];
   state.three.trapRails = [];
-  state.orbit.target = { x: 0, y: 0, z: 0 };
+  resetOrbitTarget();
+}
 
+function setupSphereMesh(n) {
   const geometry = new THREE.BoxGeometry(BOX, BOX, BOX);
   state.three.psiAttribute = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
   geometry.setAttribute("instancePsi", state.three.psiAttribute);
@@ -212,64 +238,71 @@ export function buildScene(n) {
   state.three.laserActive = state.three.laserMesh
     ? state.three.laserMesh.geometry.getAttribute("instanceActive")
     : null;
+}
 
+function addIon(n, i, groups, dummy) {
+  const x = (i - (n - 1) / 2) * SPACING;
+  dummy.position.set(x, 0, 0);
+  dummy.updateMatrix();
+  state.three.instMesh.setMatrixAt(i, dummy.matrix);
+  if (state.three.laserMesh) state.three.laserMesh.setMatrixAt(i, dummy.matrix);
+
+  const label = makeLabel(qubitLabel(i));
+  label.position.set(x, LABEL_Y, 0);
+  groups.labels.add(label);
+
+  const valueLabel = makeValueLabel();
+  valueLabel.position.set(x, -1.45, 0);
+  groups.values.add(valueLabel);
+
+  const device = createLaserHead();
+  device.position.set(x, LENS_Y, 0);
+  markPart(device, "laserHead", i);
+  groups.lasers.add(device);
+
+  // The soft pool of light under every ion is neutral: it lifts the
+  // electrodes without adding a second colour to the scene.
+  const pointLight = new THREE.PointLight(0xfff3e6, 1.1, 5.5);
+  pointLight.userData.base = 1.1;
+  pointLight.position.set(x, 0, 0);
+  state.three.world.add(pointLight);
+  state.three.ionLights.push(pointLight);
+
+  state.qubits.push({
+    x, label, valueLabel, valueText: "", current: [0, 0, 1], target: [0, 0, 1], motion: null,
+    vibration: 0, isTarget: false, laserStart: 0, laserEnd: 0, entangled: false,
+    decoherence: 0, crosstalk: 0, purity: 1, idleUs: 0,
+    phase: 0, logicalPhase: 0, physicalPhase: null,
+    phaseStart: 0, phaseEnd: 0, focusActive: false,
+    virtualZ: 0, virtualZFrom: 0, virtualZTo: 0, virtualZStart: 0, virtualZEnd: 0,
+  });
+}
+
+function createChain(n) {
   // What the "Vista" panel can hide goes in its own group.
-  const labels = new THREE.Group();
-  const values = new THREE.Group();
-  const lasers = new THREE.Group();
-  const bus = new THREE.Group();
+  const groups = {
+    labels: new THREE.Group(), values: new THREE.Group(),
+    lasers: new THREE.Group(), bus: new THREE.Group(),
+  };
   state.three.ionLights = [];
 
   const dummy = new THREE.Object3D();
-  for (let i = 0; i < n; i++) {
-    const x = (i - (n - 1) / 2) * SPACING;
-    dummy.position.set(x, 0, 0);
-    dummy.updateMatrix();
-    state.three.instMesh.setMatrixAt(i, dummy.matrix);
-    if (state.three.laserMesh) state.three.laserMesh.setMatrixAt(i, dummy.matrix);
-
-    const label = makeLabel(qubitLabel(i));
-    label.position.set(x, LABEL_Y, 0);
-    labels.add(label);
-
-    const valueLabel = makeValueLabel();
-    valueLabel.position.set(x, -1.45, 0);
-    values.add(valueLabel);
-
-    const device = createLaserHead();
-    device.position.set(x, LENS_Y, 0);
-    markPart(device, "laserHead", i);
-    lasers.add(device);
-
-    // The soft pool of light under every ion is neutral: it lifts the
-    // electrodes without adding a second colour to the scene.
-    const lightColor = 0xfff3e6;
-    const pointLight = new THREE.PointLight(lightColor, 1.1, 5.5);
-    pointLight.userData.base = 1.1;
-    pointLight.position.set(x, 0, 0);
-    state.three.world.add(pointLight);
-    state.three.ionLights.push(pointLight);
-
-    state.qubits.push({
-      x, label, valueLabel, valueText: "", current: [0, 0, 1], target: [0, 0, 1], motion: null,
-      vibration: 0, isTarget: false, laserStart: 0, laserEnd: 0, entangled: false,
-      decoherence: 0, crosstalk: 0, purity: 1, idleUs: 0,
-      phase: 0, phaseStart: 0, phaseEnd: 0, focusActive: false,
-      virtualZ: 0, virtualZFrom: 0, virtualZTo: 0, virtualZStart: 0, virtualZEnd: 0,
-    });
-  }
+  for (let i = 0; i < n; i++) addIon(n, i, groups, dummy);
   state.three.instMesh.instanceMatrix.needsUpdate = true;
   state.three.world.add(state.three.instMesh);
 
   if (state.three.laserMesh) {
     state.three.laserMesh.instanceMatrix.needsUpdate = true;
-    lasers.add(state.three.laserMesh);
+    groups.lasers.add(state.three.laserMesh);
   }
   // The phase/axis cues and focus spots of the addressing beams live with the
   // lasers, so hiding the lasers also hides its cues.
-  lasers.add(createPhaseCues(n));
-  state.three.world.add(labels, values, lasers, bus);
+  groups.lasers.add(createPhaseCues(n));
+  state.three.world.add(groups.labels, groups.values, groups.lasers, groups.bus);
+  return groups;
+}
 
+function addLaserRail(n) {
   // A rail above the chain holds every laser head. It sits behind the chain, on
   // a post at each end, so its posts never cross the ions from the front view;
   // a short arm reaches forward over every head.
@@ -296,10 +329,12 @@ export function buildScene(n) {
     state.three.world.add(post);
     markPart(post, "laserRail");
   }
+}
 
+function addSceneObjects(n, groups) {
   // The phonon bus of a two-qubit gate (hidden until one runs).
   state.three.busMesh = createPhononBus();
-  if (state.three.busMesh) bus.add(state.three.busMesh);
+  if (state.three.busMesh) groups.bus.add(state.three.busMesh);
 
   // The surface-trap chip under the chain: substrate, RF rails, segmented DC
   // electrodes, carrier and mount.
@@ -322,9 +357,35 @@ export function buildScene(n) {
   const environment = createEnvironment(n);
   state.three.world.add(environment);
 
-  state.three.groups = { labels, values, lasers, bus, trap, horizontal, environment };
+  state.three.groups = {
+    labels: groups.labels, values: groups.values, lasers: groups.lasers,
+    bus: groups.bus, trap, horizontal, environment,
+  };
   applyViewToScene();
   computeFitRadius();
+}
+
+/** Build the chain of ions, one sphere per qubit, as one instanced mesh. */
+export function buildScene(n) {
+  if (!state.three.renderer) {
+    state.qubits.length = 0;
+    return;
+  }
+
+  // Loading another circuit with the same number of ions reuses the whole
+  // scene: the labels, the laser heads, the trap and the environment do not
+  // change, and rebuilding them is the most expensive part of a load.
+  if (state.three.instMesh && state.qubits.length === n) {
+    resetOrbitTarget();
+    state.hovered = [];
+    return;
+  }
+
+  clearScene();
+  setupSphereMesh(n);
+  const groups = createChain(n);
+  addLaserRail(n);
+  addSceneObjects(n, groups);
 }
 
 /** Fit the camera distance to the length of the chain. */
@@ -353,32 +414,26 @@ function updateCamera() {
   state.three.camera.lookAt(target.x, target.y, target.z);
 }
 
-// The keys that move the camera: WASD on the horizontal plane, space up and the
-// left control down.
+// The keys that move the camera: WASD on the horizontal plane, space up and Q
+// down. No modifier key is used, so browser shortcuts such as Ctrl+W stay free.
 const MOVE_KEYS = {
   KeyW: "forward",
   KeyS: "back",
   KeyA: "left",
   KeyD: "right",
   Space: "up",
-  ControlLeft: "down",
+  KeyQ: "down",
 };
 
 // The same keys by the character, for the events that carry no physical key
 // code (some embedded frames and input methods).
-const MOVE_CHARS = { w: "forward", s: "back", a: "left", d: "right", " ": "up" };
+const MOVE_CHARS = { w: "forward", s: "back", a: "left", d: "right", " ": "up", q: "down" };
 
 /** The movement of a keyboard event, or undefined when it is not a movement key. */
 function moveAction(event) {
   if (MOVE_KEYS[event.code]) return MOVE_KEYS[event.code];
   const noCode = !event.code || event.code === "Unidentified";
   return noCode && event.key ? MOVE_CHARS[event.key.toLowerCase()] : undefined;
-}
-
-/** True when the keyboard event comes from a field, so the key is not stolen. */
-function isTyping() {
-  const tag = document.activeElement && document.activeElement.tagName;
-  return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
 }
 
 /**
@@ -510,9 +565,11 @@ function addCameraControls() {
   }, { passive: false });
 
   window.addEventListener("keydown", (event) => {
+    if (isEditing() || event.isComposing) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     const action = moveAction(event);
-    if (!action || isTyping()) return;
-    // Space presses a button when one has the focus: it must not move the camera.
+    if (!action) return;
+    // Space presses a button when one has keyboard focus: it must not move the camera.
     if (action === "up" && event.target.closest && event.target.closest("button, summary, a")) return;
     state.keys[action] = true;
     event.preventDefault();
@@ -582,8 +639,6 @@ export async function initThree() {
   for (const light of state.three.lights) light.userData.base = light.intensity;
   applyViewToScene();
 
-  await loadLaserModel();
-
   addCameraControls();
   window.addEventListener("resize", onResize);
   // The stage also changes size when a strip around it opens or closes.
@@ -621,63 +676,63 @@ function laserIntensity(qubit, time) {
 // The timestamp of the previous frame, for the keyboard movement.
 let previousFrame = 0;
 
-export function animate(time) {
-  requestAnimationFrame(animate);
-  if (!state.three.renderer || !state.three.psiAttribute) return;
+function updateMovingLight(time) {
+  if (!state.laser.movingLight) return;
+  // The light that sweeps along the chain stands still with reduced motion.
+  const sweep = state.view.reducedMotion ? 0 : Math.sin(time * 0.0005);
+  state.laser.movingLight.position.x = sweep * 30.0;
+  state.laser.movingLight.position.y = 4.0;
+  state.laser.movingLight.position.z = 3.0;
+}
 
-  // The time since the last frame, for the keyboard movement.
-  const dt = previousFrame ? Math.min(0.1, (time - previousFrame) / 1000) : 0;
-  previousFrame = time;
-  moveCamera(dt);
-  padCamera(dt);
-
-  if (state.laser.movingLight) {
-    // The light that sweeps along the chain stands still with reduced motion.
-    const sweep = state.view.reducedMotion ? 0 : Math.sin(time * 0.0005);
-    state.laser.movingLight.position.x = sweep * 30.0;
-    state.laser.movingLight.position.y = 4.0;
-    state.laser.movingLight.position.z = 3.0;
+function currentQubitVector(qubit, time) {
+  let moving = false;
+  if (qubit.motion) {
+    const motion = animatedVector(qubit.motion, time);
+    moving = motion.moving;
+    qubit.current = motion.vector;
+    if (!moving) qubit.motion = null;
+  } else {
+    // The same array, not a copy: nothing mutates it, and idle frames stay
+    // allocation-free even with sixteen ions.
+    qubit.current = qubit.target;
   }
 
+  let vector = qubit.current;
+  // The wobble is shown only while the ion moves, so the chain settles when a
+  // step is reached.
+  if (moving && qubit.vibration > 0 && !state.view.reducedMotion) {
+    const wobble = qubit.vibration * 0.25 * Math.sin(time * 0.006);
+    vector = vector.slice();
+    vector[0] += wobble;
+    vector[1] += wobble * 0.5;
+  }
+  return vector;
+}
+
+function updateQubitAttribute(qubit, i, time, array) {
+  const vector = currentQubitVector(qubit, time);
+  // Backend Bloch (x, y, z) -> shader (x, z, -y): |0> points up (+y).
+  array[i * 3 + 0] = vector[0];
+  array[i * 3 + 1] = vector[2];
+  array[i * 3 + 2] = -vector[1];
+  qubit.label.material.color.setHex(qubit.isTarget ? 0xffffff : 0xd6d3cc);
+  if (state.view.valueLabels) updateValueLabel(qubit);
+  if (state.three.laserActive) {
+    state.three.laserActive.array[i] = laserIntensity(qubit, time);
+  }
+  if (state.three.decoherenceAttribute) {
+    state.three.decoherenceAttribute.array[i] = qubit.decoherence || 0;
+  }
+  if (state.three.crosstalkAttribute) {
+    state.three.crosstalkAttribute.array[i] = qubit.crosstalk || 0;
+  }
+}
+
+function updateChain(time) {
   const array = state.three.psiAttribute.array;
   for (let i = 0; i < state.qubits.length; i++) {
-    const qubit = state.qubits[i];
-    let moving = false;
-    if (qubit.motion) {
-      const motion = animatedVector(qubit.motion, time);
-      moving = motion.moving;
-      qubit.current = motion.vector;
-      if (!moving) qubit.motion = null;
-    } else {
-      // The same array, not a copy: nothing mutates it, and idle frames stay
-      // allocation-free even with sixteen ions.
-      qubit.current = qubit.target;
-    }
-
-    let vector = qubit.current;
-    // The wobble is shown only while the ion moves, so the chain settles when a
-    // step is reached.
-    if (moving && qubit.vibration > 0 && !state.view.reducedMotion) {
-      const wobble = qubit.vibration * 0.25 * Math.sin(time * 0.006);
-      vector = vector.slice();
-      vector[0] += wobble;
-      vector[1] += wobble * 0.5;
-    }
-    // Backend Bloch (x, y, z) -> shader (x, z, -y): |0> points up (+y).
-    array[i * 3 + 0] = vector[0];
-    array[i * 3 + 1] = vector[2];
-    array[i * 3 + 2] = -vector[1];
-    qubit.label.material.color.setHex(qubit.isTarget ? 0xffffff : 0xd6d3cc);
-    if (state.view.valueLabels) updateValueLabel(qubit);
-    if (state.three.laserActive) {
-      state.three.laserActive.array[i] = laserIntensity(qubit, time);
-    }
-    if (state.three.decoherenceAttribute) {
-      state.three.decoherenceAttribute.array[i] = qubit.decoherence || 0;
-    }
-    if (state.three.crosstalkAttribute) {
-      state.three.crosstalkAttribute.array[i] = qubit.crosstalk || 0;
-    }
+    updateQubitAttribute(state.qubits[i], i, time, array);
   }
   state.three.psiAttribute.needsUpdate = true;
   if (state.three.laserActive) state.three.laserActive.needsUpdate = true;
@@ -687,6 +742,9 @@ export function animate(time) {
   if (state.three.laserMesh) {
     state.three.laserMesh.material.uniforms.iTime.value = time * 0.001;
   }
+}
+
+function updateWorld(time) {
   updatePhonon(time);
   updateTrap(time);
   updateHorizontal(time);
@@ -694,9 +752,9 @@ export function animate(time) {
   updateMeasurement(time);
   updateSelection(time);
   updateTimeBar(time);
+}
 
-  state.three.renderer.render(state.three.scene, state.three.camera);
-
+function updateFps(time) {
   state.fps.frames += 1;
   if (time - state.fps.last >= 500) {
     state.fps.value = (state.fps.frames * 1000) / (time - state.fps.last);
@@ -704,6 +762,23 @@ export function animate(time) {
     state.fps.last = time;
     updatePerf();
   }
+}
+
+export function animate(time) {
+  requestAnimationFrame(animate);
+  if (!state.three.renderer || !state.three.psiAttribute) return;
+
+  // The time since the last frame, for the keyboard movement.
+  const dt = previousFrame ? Math.min(0.1, (time - previousFrame) / 1000) : 0;
+  previousFrame = time;
+  moveCamera(dt);
+  padCamera(dt);
+  updateMovingLight(time);
+  updateChain(time);
+  updateWorld(time);
+
+  state.three.renderer.render(state.three.scene, state.three.camera);
+  updateFps(time);
 }
 
 export function updatePerf() {

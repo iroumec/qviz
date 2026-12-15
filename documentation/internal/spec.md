@@ -110,8 +110,12 @@ source/tests/
   conftest.py
   circuits.py                   # Circuitos de prueba compartidos (Bell, GHZ, rotaciones, ...)
   test_<modulo>.py
-resources/examples/                       # Circuitos de ejemplo (por ejemplo el sumador QFT)
-  qft.py
+resources/examples/                       # Circuitos de ejemplo y catálogo del selector
+  catalog.py                              # CIRCUITS y LABELS: única fuente de nombres y etiquetas
+  qft.py                                  # QFT, QFT inversa, sumador de Draper y qft_basis
+  grover.py, shor.py                      # Grover y orden de Shor (N=15, a=2)
+  deutsch_jozsa.py, bernstein_vazirani.py # Algoritmos de una consulta
+  bell.py, performance.py                 # Bell, GHZ y circuitos de rendimiento
 resources/scripts/
   demo_<modulo>.py              # Salida legible para validar cada módulo a mano
   package_qollab.py             # `make qollab`: arma `qollab/`, el proyecto JS que se sube a Qollab (el visor real) (M9)
@@ -287,11 +291,12 @@ Es el único punto de acoplamiento con el frontend. **No se cambia sin acuerdo d
 | `initial_fidelity`     | `100 · (1 − spam_error)` del perfil de ruido                                                                                                                                                                                                                                                      |
 | `step`                 | Índice desde 1, consecutivo. La lista se ordena por `step`                                                                                                                                                                                                                                        |
 | `operation`            | En minúsculas. **[decisión]** `virtual_z`, no `virtualZ`, para no mezclar mayúsculas en un enum                                                                                                                                                                                                    |
-| `phases`               | **Fases lógicas** (las del circuito con VirtualZ explícitos), no la fase física del láser. La fase del láser sería φ − `virtual_z[q]` y se puede mostrar como dato educativo. El signo **−** está verificado contra las matrices; el ejemplo de la doc de IonQ usa **+** (ver `ionq_native_gates.md` §2.3) |
+| `phases`               | **Fases lógicas** (las del circuito con VirtualZ explícitos), no la fase física del láser. La fase física se muestra como dato educativo: `φ_física = φ_lógica − virtual_z[q]`. El signo **−** está verificado contra las matrices; el ejemplo de la doc de IonQ usa **+** (ver `ionq_native_gates.md` §2.3). `VirtualZ` no dispara haz: es un cambio de marco de referencia por software |
 | `targets`              | Índices de qubit compactados (0 … total_qubits−1)                                                                                                                                                                                                                                                 |
 | `angle`                | θ en turnos, normalizado a [0, 0.25] (ver M2)                                                                                                                                                                                                                                                     |
+| `trajectory`           | **Opcional, solo `ms` y `zz`.** Lista paralela a `targets`: una secuencia de al menos 2 muestras `[x, y, z]` por qubit target, uniformes en el ángulo del pulso e incluyendo el inicio y el final. Las muestras son el estado de Bloch reducido exacto durante la compuerta; la última coincide con `states` del paso. El JSON viejo sin `trajectory` sigue siendo válido y el visor interpola entre `states` anterior y posterior como respaldo. Prohibido en `gpi`, `gpi2` y `virtual_z` (schema estricto) |
 | `cumulative_fidelity` | Fidelidad global después del paso (§7 M5)                                                                                                                                                                                                                                                         |
-| `states`               | Vector de Bloch reducido por qubit, con \|v\| ≤ 1 (\|v\| < 1 si hay entrelazamiento)                                                                                                                                                                                                              |
+| `states`               | Vector de Bloch reducido por qubit **después del paso**, con \|v\| ≤ 1 (\|v\| < 1 si hay entrelazamiento). No es el estado durante el pulso: para eso está `trajectory`                                                                                                                                  |
 | `vibration`            | Amplitud de oscilación normalizada [0, 1] por qubit. Vale 0 si el error está por debajo de `VIBRATION_THRESHOLD`. El frontend la mapea a ángulo                                                                                                                                                   |
 | `cumulative_cost`     | Costo estimado acumulado en **USD** para `shots` shots en el hardware de referencia (§7 M5). **[decisión]** USD y no créditos de Qollab                                                                                                                                                           |
 | `probabilities`        | `[(1+z)/2, (1−z)/2]` por qubit                                                                                                                                                                                                                                                                    |
@@ -300,6 +305,8 @@ Es el único punto de acoplamiento con el frontend. **No se cambia sin acuerdo d
 | `fidelities`           | Fidelidad por qubit en %, empieza en 100                                                                                                                                                                                                                                                          |
 
 Los campos que no aplican **se omiten** (no van como `null`). Los floats se redondean a `JSON_DECIMALS = 6` y `-0.0` se escribe como `0.0`.
+
+`trajectory` se agregó como campo opcional aditivo del contrato (aprobado por el equipo): cada paso `ms`/`zz` trae `TRAJECTORY_SAMPLES = 25` muestras por target (mínimo 2), con la última igual al estado post-paso de `states`. Un JSON legado sin `trajectory` valida y el visor conserva la interpolación anterior; los pasos de una sola compuerta y `virtual_z` no pueden traerlo.
 
 > El requerimiento escribía `acumulative_*`. **[resuelto]** El contrato usa el prefijo `cumulative_*` (por ejemplo `cumulative_fidelity`, `cumulative_cost`) y la operación `virtual_z` en snake_case.
 
@@ -317,11 +324,11 @@ Circuitos de prueba compartidos (`source/tests/circuits.py`): `single_x`, `singl
 
 **Objetivo:** dejar un proyecto que se instala y testea, con la estructura de §3.2 vacía y bien cableada.
 
-- `pyproject.toml`: `requires-python = ">=3.12"`, dependencias `qiskit>=2.5.2,<3.0.0` (la línea que Qollab agrega solo), `qiskit-ionq>=1.0.0,<2.0.0` y `numpy>=2.0,<3.0`, y extras `dev` = `pytest`, `jsonschema`, `flake8`, `pydocstyle` (`make lint`).
+- `pyproject.toml`: `requires-python = ">=3.12"`, dependencias `qiskit>=2.5.2,<3.0.0` (la línea que Qollab agrega solo), `qiskit-ionq>=1.0.0,<2.0.0` y `numpy>=2.0,<3.0`, y extras `dev` = `pytest`, `pytest-cov`, `jsonschema`, `import-linter`, `radon`, `ruff` y `vulture`. La configuración de Ruff (estilo, docstrings, complejidad ≤ 10), de Import Linter (contratos de imports del pipeline) y de pytest vive en `pyproject.toml`; la del visor en `eslint.config.js`, `.dependency-cruiser.cjs`, `knip.json` y `.jscpd.json`.
 - `__init__.py` en cada paquete. Imports absolutos `backend.core...` (§3.3). Arreglar `source/backend/__init__.py`: hoy importa `from core.compiler import compile` y `from exporter import export`, que no resuelven, y tiene un `__main__` que no se ejecuta nunca. `show` se saca de `__all__` hasta que exista el frontend.
 - `core/model.py` (todos los dataclasses de §5.2), `core/errors.py` y `core/config.py`.
 - `source/tests/circuits.py` y `source/tests/conftest.py`.
-- Makefile: `make venv`, `make install`, `make test`, `make demo M=<modulo>`.
+- Makefile: `make venv`, `make install`, `make test`, `make demo M=<modulo>`, y las metas de calidad `make lint-python`, `make lint-js`, `make architecture`, `make dead-code`, `make duplicates` y `make maintainability` (todas dentro de `make lint` y `make verify`).
 - Rehacer `documentation/diagrams/modules.puml`, que hoy tiene contenido de otro proyecto (Simulation, RunoffModel, MainWindow…), según §3.1. Agregar a `activity.puml` los pasos provider, metrics y exporter.
 
 **Validación:** `make install && make test` pasa (con un smoke test que importa `backend` y construye un `NativeOp`).
@@ -439,6 +446,7 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 - `simulate(native) -> SimulatedCircuit`: statevector de NumPy con forma `(2,)*n`, inicializado en |0…0⟩. Cada op se aplica contrayendo su matriz con los ejes de sus targets (se transpone el estado para ponerlos primero y se multiplica). Con el orden little-endian, el qubit q corresponde al eje `n−1−q`.
 - Después de cada op, para cada qubit **target** (los demás conservan su descripción anterior: una unitaria sobre unos qubits no cambia el estado reducido del resto, y así cada paso cuesta el trabajo de uno o dos qubits): la matriz densidad reducida ρ_q (traza parcial) da x = 2·Re ρ01, y = −2·Im ρ01, z = ρ00 − ρ11, y de ahí se calculan r, θ y φ. El vectorizer convierte de vuelta a cartesianas. Se pasa por ángulos porque así lo pide el diagrama de actividad y porque la UI muestra θ y φ.
 - VirtualZ se aplica como RZ real sobre el estado, así el vector gira en Z (es el "click" del VirtualZ). `virtual_z[q]` acumula λ módulo 2π.
+- Para `ms` y `zz`, `simulate` muestrea la trayectoria exacta de los dos targets: `TRAJECTORY_SAMPLES = 25` puntos uniformes en el ángulo del pulso (incluidos inicio y fin) evolucionando la matriz densidad reducida del par de 4×4 con unitarias parciales; la última muestra se toma del estado exacto post-paso. `trajectory` queda paralela a `op.targets` y ausente en las demás compuertas.
 - `simulate` solo calcula el statevector exacto; la tomografía (M8) se elige en `compiler`, antes de llamarla.
 
 **Tests:**
@@ -457,6 +465,7 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 
 - x = r·sinθ·cosφ, y = r·sinθ·sinφ, z = r·cosθ. `probabilities = [(1+z)/2, (1−z)/2]`.
 - Recorta r a ≤ 1 si hay error numérico.
+- Convierte también cada muestra de `trajectory` (si existe) a cartesianas, conservando la forma paralela a `targets`.
 
 **Tests:** ida y vuelta (cartesianas → esféricas → cartesianas) sobre puntos aleatorios, polos, origen y ecuador. Las probabilidades suman 1 y están en [0, 1].
 
@@ -475,6 +484,7 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
   - `cumulative_fidelity = cumulative_fidelity_prev · f · Π_{q inactivo}(1 − idle_error_per_step)`.
   - `cumulative_cost += shots · price(op)`, con price = 0 para virtual_z.
   - `vibration[q] = e_q` si `e_q = 1 − fidelities[q]/100 ≥ VIBRATION_THRESHOLD` (config, por defecto 0.01); si no, 0.
+  - `trajectory` se propaga sin cambios a `MeasuredStep` (solo existe en `ms`/`zz`).
 
 **Tests:** valores calculados a mano para un circuito de 3 ops; monotonía (la fidelidad nunca sube, costo e inactividad nunca bajan); `virtual_z` no cambia ni la fidelidad ni la inactividad; el umbral se respeta en ambos sentidos; el perfil `ideal` da todo 100 y costo 0.
 
@@ -484,7 +494,7 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 
 **Objetivo:** cerrar el pipeline: `compile(backend, qc)` devuelve el dict del contrato §6 y `export` lo serializa.
 
-- `formatter.format(measured) -> dict`: arma exactamente las claves de §6, omite los campos que no aplican y redondea a `JSON_DECIMALS`.
+- `formatter.format(measured) -> dict`: arma exactamente las claves de §6, omite los campos que no aplican (incluido `trajectory` fuera de `ms`/`zz`) y redondea a `JSON_DECIMALS`, también las muestras anidadas de `trajectory`.
 - `exporter.export(data, path=None) -> str`: un JSON con sangría de 2 espacios en el que las listas simples (números, textos o listas de ellos, como `states` o `targets`) van en una sola línea, con `ensure_ascii=False` y `allow_nan=False` (un `NaN` o infinito no es JSON válido y lanza `ValueError`), y si hay `path` lo escribe (en Qollab el archivo dura solo lo que dura la corrida).
 - `compiler.compile(...)`: descomenta y completa el pipeline de §3.1.
 - `documentation/schema/visualization.schema.json` (JSON Schema draft 2020-12) con los tipos, rangos, campos condicionales por `operation` y largos de listas iguales a `total_qubits`.
@@ -501,7 +511,7 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 
 - `main.py` en la raíz (proyecto Python, porque todavía no hay frontend): arma un circuito de ejemplo, llama a `compile(backend, qc)` y hace `print(export(data))`. **Nunca `import backend`**: pisaría la variable `backend` que inyecta Qollab. Se usa `from backend import compile, export`.
 - `requirements.txt` con las mismas dependencias que `pyproject.toml` (sin opciones de pip, marcadores de entorno ni URLs; con comentarios, que Qollab admite). Qollab siempre instala Qiskit y, si el archivo no lo nombra, agrega `qiskit>=2.5.2,<3.0.0`; si lo nombra, usa la línea tal cual. El `qiskit-ionq` lo trae la plataforma con sus backends IonQ (su versión no está documentada, es anterior a 1.0.3), así que el rango pide una versión que ese paquete ya cumple y no fuerza una instalación distinta. NumPy viene con Pyodide.
-- Si `main()` lleva parámetros con anotaciones estrictas (`shots: int`, `entangler: str`), Qollab genera un formulario (qollab_context §5). `main.py` compila un circuito de ejemplo (`circuit`: `bell`, `ghz3`, `ghz16` o `layered16`), imprime el JSON (o solo su tamaño si tiene más de 30 pasos) y mide un paso con `sample` (`step`, 0 = el último); la lógica compartida con las páginas JS está en `qollab_api.py`. El campo `entangler` es texto libre (el formulario no tiene desplegables) y vale `"auto"` por defecto: `parse_entangler` lo convierte en `None` (el backend decide: Forte → ZZ, el resto → MS), o en `"ms"`/`"zz"` para forzarlo, sin distinguir mayúsculas. Cualquier otro texto lanza `QVizError`; antes caía en silencio al modo automático y el valor por defecto `"ms"` forzaba MS también en Forte. **[a verificar]** en Qollab si el formulario precarga el valor por defecto y cómo llega un campo vacío (`""` o `None`; ambos se tratan como `"auto"`).
+- Si `main()` lleva parámetros con anotaciones estrictas (`shots: int`, `entangler: str`), Qollab genera un formulario (qollab_context §5). `main.py` compila un circuito de ejemplo (`circuit`: cualquier clave de `examples.catalog.CIRCUITS`, por ejemplo `bell`, `ghz3` o `qft3`), imprime el JSON (o solo su tamaño si tiene más de 30 pasos) y mide un paso con `sample` (`step`, 0 = el último); la lógica compartida con las páginas JS está en `qollab_api.py`. El campo `entangler` es texto libre (el formulario no tiene desplegables) y vale `"auto"` por defecto: `parse_entangler` lo convierte en `None` (el backend decide: Forte → ZZ, el resto → MS), o en `"ms"`/`"zz"` para forzarlo, sin distinguir mayúsculas. Cualquier otro texto lanza `QVizError`; antes caía en silencio al modo automático y el valor por defecto `"ms"` forzaba MS también en Forte. **[a verificar]** en Qollab si el formulario precarga el valor por defecto y cómo llega un campo vacío (`""` o `None`; ambos se tratan como `"auto"`).
 
 **Validación (manual, la hace el equipo):** correr en Built-in, IonQ Aria 1 (simulador) e IonQ Forte 1 (simulador). Ninguno puede fallar, el JSON tiene que validar contra el schema y no puede aparecer "only one job is allowed". En AWS local y en un IBM con ruido tiene que aparecer `UnsupportedProviderError` con un mensaje claro (no están soportados, §5.5). Los resultados se anotan en §10.
 
@@ -544,7 +554,7 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 - No envía ningún job: respeta la regla de un job por corrida en IonQ.
 - **Puente para Qollab:** `qollab_api.py` expone `run(backend, circuit, shots, entangler) -> str` y `sample_step(visualization, step, shots) -> str`. Devuelven texto (el `dict` → `Map` de Pyodide no se puede imprimir) y `sample_step` responde una **lista de pares** `[bitstring, cuenta]`, no un objeto, porque JavaScript reordena las claves enteras de un objeto (`"10"`, `"11"`) y se perdería el orden.
 - **Limitación:** requiere poder llamar a Python desde un clic en la página. **Verificado en Qollab el 2026-10-10** (Built-in): la llamada con `callPromising` funciona después de la primera corrida, las 8 mediciones de la prueba salieron bien, `import * as api from "qollab_api"` funciona con un archivo de la raíz y compilar un Bell y cada medición tardan unos milisegundos. Entonces no hace falta la alternativa de simular en JavaScript.
-- **Conexión con el visor.** El botón Medir de `source/frontend/index.html` usa `sample` cuando el visor corre en Qollab. **[decisión]** Lo que Qollab necesita entra como hooks opcionales (`window.QVIZ_HOST` con `shaders`, `laser`, `circuits`, `load` y `sample`; sin ellos el visor se comporta como siempre) y como código generado por `resources/scripts/package_qollab.py`, que copia el HTML y el CSS del visor y arma un único `main.js` con un preludio (los shaders y el modelo del láser embebidos y el host) seguido de los módulos de `source/frontend/js` empaquetados sin reescribirlos, cada uno en su ámbito (Qollab no sirve los demás archivos del proyecto, así que un `import("./js/...")` falla ahí). Lo único visible que cambia: con la medición del backend no se muestra la nota de "qubits entrelazados" (el muestreo ya conserva las correlaciones). Guía completa, reglas para cambios futuros y qué falta verificar en `documentation/docs/frontend/qollab.qmd`.
+- **Conexión con el visor.** El botón Medir de `source/frontend/index.html` usa `sample` cuando el visor corre en Qollab. **[decisión]** Lo que Qollab necesita entra como hooks opcionales (`window.QVIZ_HOST` con `shaders`, `circuits`, `load` y `sample`; sin ellos el visor se comporta como siempre) y como código generado por `resources/scripts/package_qollab.py`, que copia el HTML y el CSS del visor y arma un único `main.js` con un preludio (los shaders embebidos y el host) seguido de los módulos de `source/frontend/js` empaquetados sin reescribirlos, cada uno en su ámbito (Qollab no sirve los demás archivos del proyecto, así que un `import("./js/...")` falla ahí). Lo único visible que cambia: con la medición del backend no se muestra la nota de "qubits entrelazados" (el muestreo ya conserva las correlaciones). Guía completa, reglas para cambios futuros y qué falta verificar en `documentation/docs/frontend/qollab.qmd`.
 
 **Tests:** la distribución conjunta coincide con las marginales de cada paso del JSON y con `Statevector` del circuito original; un Bell sin ruido solo da `00` y `11`; con fidelidad 0 la distribución es uniforme; el orden de bits; la semilla; el rechazo de pasos, shots y datos inválidos; y las funciones de `qollab_api.py` (incluido el orden de la lista de pares).
 
@@ -561,10 +571,47 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 - Los límites que dependen de la máquina siguen en `compile`: más de 16 qubits, `reset`, medición a mitad de circuito y parámetros sin valor (`input`). Las mediciones finales se aceptan y se quitan.
 - **[decisión] Sin job de IonQ para los circuitos cargados.** `compile` recibe `allow_remote=True` (por omisión, sin cambios); `qollab_api.run_qasm` pasa `False`, así que se transpila en local y se pueden cargar todos los archivos que se quiera en una corrida. El modelo de error (`metrics`) no usa ningún job: sale del perfil fijo de la máquina; el único job de la transpilación es el que pide a IonQ su propia compilación. Costo: el circuito no pasa por el compilador de IonQ, así que su cantidad de pasos puede diferir de la del ejemplo compilado en remoto.
 - **Puente para Qollab:** `qollab_api.run_qasm(backend, qasm, shots, entangler) -> str`; el preludio del paquete lo expone como `HOST.compileQasm`. El visor, con ese hook, muestra "Cargar circuito" (acepta `.qasm`, `.qasm3` y `.txt`, también arrastrando) y agrega el circuito al selector; sin el hook el visor llama a `POST /api/compile` del servidor local (`make server`, `resources/scripts/server.py`: sirve el repo y compila con `qollab_api.run_qasm` sobre el simulador integrado, siempre en `127.0.0.1`); con un `http.server` común avisa que ese servidor no compila. **[decisión del usuario, 2026-10-10]** El botón Medir funciona igual en Qollab y en local: sin `HOST.sample` llama a `POST /api/sample` del mismo servidor (`qollab_api.sample_step`). Se eliminó del visor el muestreo independiente por marginales, porque no modela el entrelazamiento; sin Python el visor muestra un error. **[decisión del usuario, 2026-10-10]** Solo archivos y arrastrar; pegar texto queda fuera.
-- Ejemplos en `resources/examples/qasm/` (`bell`, `ghz4`, `qft3` y `bell_qasm2`); los tests los compilan todos.
+- Ejemplos en `resources/examples/qasm/` (`bell`, `ghz4`, `qft3`, `bell_qasm2`, `ghz16` y `layered16`); los tests los compilan todos.
 - **Licencia:** las dependencias nuevas son Apache-2.0/BSD-3 (§9). El `LICENSE` MIT está en el repositorio y en el paquete de Qollab (§2, Licencias).
 
 **Tests:** `source/tests/test_server.py` (el servidor local: compila, errores 400/404/413, redirección y archivos), `source/tests/test_importer.py` (versiones 2 y 3, encabezado, comentarios, errores con posición, control de flujo, tope de texto, ejemplos que compilan, límites de `compile`) y las pruebas de `run_qasm` en `source/tests/test_qollab_api.py` (JSON de salida, sin job de IonQ, error como `QVizError`).
+
+---
+
+### M11 — Modo lección (recorridos guiados)
+
+**Objetivo:** que al elegir cualquier circuito precargado del visor (catálogo de `resources/examples/catalog.py` más el sumador `adder_n2_1_1`) aparezca un **recorrido guiado** con el objetivo, qué mirar, hitos clicables que saltan al paso correspondiente y una predicción opcional que se contrasta con la medición del estado final.
+
+- **Solo visor:** los textos y la resolución de hitos viven en `source/frontend/js/tours.js` (datos puros + `resolveTour`), y el panel en `source/frontend/js/lesson.js`; el contrato JSON y el backend no cambian. Los hitos se resuelven contra la secuencia compilada (`start`, `end`, fracción o la n-ésima compuerta MS/ZZ), así que toleran que el entangler sea ZZ en lugar de MS.
+- **UI:** botón **Guía**/**Guide** en la barra superior (`#guideToggle`, bilingüe vía `panels.js`) que activa o desactiva una tarjeta flotante sobre la escena (`#tourPanel`, arriba a la izquierda, sin ocupar el panel derecho de probabilidades), con objetivo, para mirar, una sección **Por qué estas compuertas nativas** (GPI/GPI2 como pulsos de láser, VirtualZ sin pulso y MS/ZZ por el modo colectivo de la cadena), hitos, predicción y botón **Medir el estado final** sincronizado con el botón Medir. Arranca apagado; se recuerda al cambiar entre circuitos precargados. En circuitos cargados a mano (`file:…`) el botón queda deshabilitado y la tarjeta oculta. Se agregan `tours` a la capa foundation y `lesson` a interface en `.dependency-cruiser.cjs`.
+- **Catálogo:** `ghz16` y `layered16` (solo rendimiento/depuración) salen de `CIRCUITS`/`LABELS` y de `out/manifest.json`; se conservan como OpenQASM 2 en `resources/examples/qasm/ghz16.qasm` y `layered16.qasm` para cargarlos a mano. `data.js` ya no usa `ghz16.json` como respaldo.
+- **Tests:** `source/tests/test_tours.py` (catálogo sin los circuitos de rendimiento, `.qasm` preservados y equivalentes, y recorrido resuelto para cada precargado con Node, incluido ZZ y la ausencia de recorrido en archivos manuales); `test_qollab_api.py` usa `qft3` para el JSON grande.
+- **Docs:** `viewer.qmd`, `architecture.qmd`, `classic-circuits.qmd`, `performance.qmd`, `qollab.qmd` y las páginas de entrada/tests.
+
+---
+
+### Visor — Láseres por compuerta (solo visor)
+
+**Objetivo:** que cada compuerta nativa se distinga por la **forma de onda** de su haz láser, no solo por el color y la duración, sin tocar el contrato JSON ni el backend.
+
+- **Investigación:** IonQ (Aria, Harmony y Forte) y Quantinuum H2 usan qubits hiperfinos de $^{171}\mathrm{Yb}^+$ con luz Raman de 355 nm; IonQ direcciona con AOMs multicanal (Aria) o AODs (Forte) y Quantinuum con haces Raman enfocados en zonas de compuerta QCCD (`R_xy`/`U1q`, `R_z` virtual, `ZZ`/`R_zz`, `SU(4)`). AQT/Innsbruck usan $^{40}\mathrm{Ca}^+$ como qubit óptico (`4S_{1/2}`–`3D_{5/2}`, 729 nm) con un solo haz, no un par Raman. El color físico no cambia entre compuertas: GPI/GPI2 son un portador resonante que difiere en ángulo, área de pulso y duración; MS/ZZ es un batido bicromático cerca de las bandas laterales roja y azul; VirtualZ es una fase de software. Las formas de onda del visor son **esquemáticas** (la paleta sigue monocroma). La especie de Forte es Yb (no Ba): se elimina el tinte verde y Aria/Harmony/Forte comparten el violeta tenue; un backend desconocido queda neutro.
+- **Código:** `source/frontend/js/config.js` agrega `LASER_GATE_STYLES` (formas, radio, energía, beat, velocidad y brillo por compuerta) y `laserTintFor`; `source/frontend/js/laser.js` aplica color y onda por uniformes (`applyLaserPulse`), `laserPulseFor` incluye el estilo y `LASER_PULSE_SPEED` se elimina (lo reemplaza la velocidad del estilo); `source/shaders/laser.frag` suma `uLaserRadius`, `uLaserEnergy`, `uLaserForm`, `uLaserBeat` y `uLaserStrength` con `wavePattern()` (portador con rizo Rabi para GPI/GPI2, batido MS para MS, batido cruzado modulado para ZZ); `data.js` llama a `applyLaserPulse`. VirtualZ no dispara láser. La variable de salida del shader se llama `level` y no `output`, que es palabra reservada de GLSL ES y hacía fallar la compilación (los haces quedaban invisibles).
+- **Duraciones:** se mantienen las didácticas (`GATE_DURATION_US`: GPI2 20 µs, GPI 40 µs, MS/ZZ 60 µs escalado por ángulo, VirtualZ 0) y se documenta que no son la calibración de una máquina: IonQ Aria ronda 135 µs (1Q) y 600 µs (2Q); Quantinuum da ejemplos de 1–10 µs y 100–200 µs sin publicar tiempos exactos.
+- **Tests y docs:** `source/tests/test_package_qollab.py` verifica que los uniformes del shader existan en `laser.js`, que las formas por compuerta sean distintas y que el tinte Yb/neutro sea el esperado; `apparatus.qmd` (§Lasers y §Timing), `viewer.qmd` y `architecture.qmd` documentan mecanismos, formas, tintes, tiempos y fuentes (IonQ native gates y Aria, Quantinuum H2, AQT); `memory.md` al día. `make qollab` sigue por debajo de 100 archivos.
+
+---
+
+### Visor — Trayectoria exacta, fase física y perfiles de tiempo
+
+**Objetivo:** mostrar la evolución exacta durante las compuertas de dos qubits, distinguir la fase física del láser de la fase lógica y usar perfiles de tiempos por backend, sin romper la compatibilidad del contrato ni el modo independiente/Qollab.
+
+- **Contrato aditivo aprobado:** `trajectory` opcional en cada paso `ms`/`zz`, paralelo a `targets`, con muestras `[x, y, z]` uniformes en el ángulo del pulso (incluye inicio y fin; la última coincide con `states`). `TRAJECTORY_SAMPLES = 25` en `config.py` (mínimo 2). El schema es estricto: `trajectory` prohibido en `gpi`, `gpi2` y `virtual_z`; un JSON legado sin el campo sigue validando. `states` sigue siendo el estado post-paso.
+- **Backend:** `SimulatedStep`, `VectorizedStep` y `MeasuredStep` llevan `trajectory` opcional; `simulator` muestrea la densidad reducida del par con unitarias parciales 4×4 y cierra con el estado exacto post-paso; `vectorizer` convierte a cartesianas; `metrics` propaga; `formatter` emite y redondea (con `-0.0` normalizado). `simulator` solo agrega trayectoria para `ms`/`zz` con `angle`.
+- **Fase física:** el visor muestra fases lógicas y físicas por target con `φ_física = φ_lógica − virtual_z[q]` (`physicalPhase` en `config.js`), explica la fórmula en el paso (como MathML inline vía `physicalPhaseMath`, no texto plano con guiones bajos) y que `VirtualZ` no dispara haz porque es software. El eje de la esfera de Bloch queda en la fase lógica porque `states` viven en ese marco. La documentación Quarto usa LaTeX para la fórmula.
+- **Cámara:** `WASD` en el plano horizontal, `Space` arriba y `Q` abajo; nunca se usa `Ctrl` como tecla de movimiento ni se capturan eventos con Ctrl/Alt/Meta, así `Ctrl+W` sigue siendo del navegador. Un clic con puntero desenfoca el botón para que `Space` no vuelva a activar `reset` u otro control (el foco alcanzado con Tab conserva Enter/Space).
+- **Perfiles de tiempo:** `TIMING_PROFILES` en `config.js` define `didactic` (por defecto/fallback), `ionq` y `quantinuum`, todos marcados como **estimados** y con rangos publicados/rangos de ejemplos (IonQ Aria ~135 µs 1Q / ~600 µs 2Q; Quantinuum ~1–10 µs / ~100–200 µs; Quantinuum no publica tiempos exactos). `gateDurationUs` toma `operation`, `angle` y perfil/backend; `timing.js` calcula duración, acumulado e inactivo; `laserPulseFor` muestra la duración del perfil pero mantiene la proporción visual didáctica para que la animación sea usable. El panel y la fila de detalles de simulación etiquetan perfil, estimación, rangos y fuente.
+- **Trayectoria en el visor:** `motion.js` agrega `makeTrajectoryMotion` con interpolación lineal entre muestras durante el pulso; `data.js` usa `step.trajectory` para los targets de MS/ZZ y cae a la interpolación anterior si falta (por ejemplo el demo).
+- **Tests y docs:** `source/tests/test_simulator.py`, `test_vectorizer.py`, `test_metrics.py`, `test_formatter.py`, `test_compile.py` (schema, golden y legado) y `test_package_qollab.py` (perfiles, fase física, interpolación y textos del visor). Documentado en `documentation/schema/visualization.schema.json`, `documentation/docs/concepts/json-contract.qmd`, `frontend/apparatus.qmd`, `frontend/viewer.qmd`, `frontend/architecture.qmd` y páginas de módulos; `golden/bell_basic.json` regenerado.
 
 ---
 
@@ -597,6 +644,7 @@ Identidades de base, verificadas numéricamente contra las matrices oficiales el
 | M8 Tomografía                 | Fuera de alcance (código conservado) | development |              |
 | M9 Sampler (medición)         | Listo para validar | development |              |
 | M10 Importer (OpenQASM)       | Listo para validar | development |              |
+| M11 Modo lección (recorridos) | Listo para validar | development |              |
 
 Estados posibles: Pendiente → En curso → Listo para validar → Validado.
 
@@ -611,9 +659,16 @@ Estados posibles: Pendiente → En curso → Listo para validar → Validado.
 | numpy `>=2.0,<3.0`           | BSD-3-Clause | Statevector                                         |
 | qiskit-qasm3-import `>=0.6,<1.0` | Apache-2.0 | Lee OpenQASM 3 (`qiskit.qasm3.loads`); trae `openqasm3` (Apache-2.0) y `antlr4-python3-runtime` (BSD-3-Clause), Python puro |
 | pytest (dev)     | MIT          | Tests                                               |
+| pytest-cov (dev) | MIT          | Cobertura del backend (piso 90 %)                   |
 | jsonschema (dev) | MIT          | Validación del contrato                             |
-| flake8 (dev)     | MIT          | Estilo PEP 8                                        |
-| pydocstyle (dev) | MIT          | Docstrings PEP 257                                  |
+| ruff (dev)       | MIT          | Estilo, imports, docstrings, bugs y complejidad ≤ 10 |
+| vulture (dev)    | MIT          | Código muerto en Python (confianza ≥ 80)            |
+| radon (dev)      | MIT          | Índice de mantenibilidad (grado A)                  |
+| import-linter (dev) | BSD-2-Clause | Contratos de imports entre módulos del backend   |
+| eslint (JS dev)  | MIT          | Estilo, complejidad y tamaño de funciones del visor |
+| dependency-cruiser (JS dev) | MIT | Capas, ciclos y módulos huérfanos del visor |
+| knip (JS dev)    | ISC          | Exportaciones, archivos y dependencias sin uso del visor |
+| jscpd (JS dev)   | MIT          | Duplicación de código (≥ 100 tokens y 8 líneas)     |
 
 ---
 

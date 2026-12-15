@@ -96,12 +96,18 @@ class QubitAngles:
 
 @dataclass(frozen=True)
 class SimulatedStep:
-    """State of every qubit after one native operation."""
+    """State of every qubit after one native operation.
+
+    ``trajectory`` is only present for ms/zz gates: one sequence of uniformly
+    sampled ``QubitAngles`` per target (parallel to ``op.targets``), including
+    the start and end states of the pulse.
+    """
 
     index: int
     op: NativeOp
     qubits: tuple[QubitAngles, ...]
     virtual_z: tuple[float, ...]
+    trajectory: tuple[tuple[QubitAngles, ...], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -114,13 +120,18 @@ class SimulatedCircuit:
 
 @dataclass(frozen=True)
 class VectorizedStep:
-    """Cartesian Bloch vectors and computational-basis probabilities."""
+    """Cartesian Bloch vectors and computational-basis probabilities.
+
+    ``trajectory`` mirrors ``SimulatedStep.trajectory`` in Cartesian
+    coordinates: one sampled sequence per target for ms/zz gates.
+    """
 
     index: int
     op: NativeOp
     states: tuple[tuple[float, float, float], ...]
     probabilities: tuple[tuple[float, float], ...]
     virtual_z: tuple[float, ...]
+    trajectory: tuple[tuple[tuple[float, float, float], ...], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -145,6 +156,7 @@ class MeasuredStep:
     inactivity: tuple[int, ...]
     vibration: tuple[float, ...]
     cumulative_cost: float
+    trajectory: tuple[tuple[tuple[float, float, float], ...], ...] | None = None
 
 
 @dataclass(frozen=True)
